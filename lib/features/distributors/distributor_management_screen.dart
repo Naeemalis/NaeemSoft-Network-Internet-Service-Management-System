@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../auth/auth_repository.dart';
 import 'distributor_management_repository.dart';
+import 'voucher_inventory_screen.dart';
 
 class DistributorManagementScreen extends StatefulWidget {
   const DistributorManagementScreen({super.key, required this.actor});
@@ -196,6 +197,7 @@ class _DistributorManagementScreenState extends State<DistributorManagementScree
     child: Scaffold(
       appBar: AppBar(
         title: const Text('إدارة الموزعين والكروت'),
+        actions: [IconButton(tooltip: 'هويات كروت الإنترنت', icon: const Icon(Icons.confirmation_number_outlined), onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => VoucherInventoryScreen(actor: widget.actor))))],
         bottom: TabBar(controller: _tabs, tabs: const [
           Tab(text: 'الموزعون'), Tab(text: 'الباقات'), Tab(text: 'طلبات الكروت'),
           Tab(text: 'المخزون والحسابات'),
