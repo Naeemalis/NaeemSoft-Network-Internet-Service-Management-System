@@ -1,0 +1,128 @@
+import 'package:flutter/material.dart';
+import '../auth/auth_repository.dart';
+import 'distributor_management_repository.dart';
+
+class DistributorPortalScreen extends StatefulWidget {
+  const DistributorPortalScreen({super.key, required this.actor});
+  final AuthenticatedUser actor;
+  @override
+  State<DistributorPortalScreen> createState() => _DistributorPortalScreenState();
+}
+
+class _DistributorPortalScreenState extends State<DistributorPortalScreen> {
+  final _repo = DistributorManagementRepository();
+  late Future<List<VoucherPackageRecord>> _packages;
+  late Future<List<Map<String, Object?>>> _requests;
+  final Map<int, TextEditingController> _quantities = {};
+  bool _busy = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _reload();
+  }
+
+  void _reload() {
+    _packages = _repo.listPackages(widget.actor);
+    _requests = _repo.listVoucherRequests(widget.actor);
+  }
+
+  @override
+  void dispose() {
+    for (final controller in _quantities.values) { controller.dispose(); }
+    super.dispose();
+  }
+
+  Future<void> _submit() async {
+    final quantities = <int, int>{};
+    for (final entry in _quantities.entries) {
+      final value = int.tryParse(entry.value.text.trim());
+      if (value != null && value > 0) quantities[entry.key] = value;
+    }
+    if (quantities.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('أدخل كمية لباقة واحدة على الأقل.')));
+      return;
+    }
+    setState(() => _busy = true);
+    try {
+      await _repo.submitVoucherRequest(actor: widget.actor, quantitiesByPackage: quantities);
+      for (final controller in _quantities.values) { controller.clear(); }
+      if (mounted) {
+        setState(() { _busy = false; _reload(); });
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('تم إرسال طلب الكروت إلى مدير الشبكة للمراجعة.')));
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() => _busy = false);
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString())));
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => Directionality(
+    textDirection: TextDirection.rtl,
+    child: Scaffold(
+      appBar: AppBar(title: const Text('بوابة موزع الكروت')),
+      body: ListView(padding: const EdgeInsets.all(16), children: [
+        Text('الباقات المخصصة لحسابك', style: Theme.of(context).textTheme.titleLarge),
+        const SizedBox(height: 8),
+        FutureBuilder<List<VoucherPackageRecord>>(
+          future: _packages,
+          builder: (context, snapshot) {
+            if (snapshot.connectionState == ConnectionState.waiting)
+              return const Center(child: CircularProgressIndicator());
+            if (snapshot.hasError) return Text(snapshot.error.toString());
+            final packages = snapshot.data ?? [];
+            if (packages.isEmpty) return const Card(
+              child: Padding(padding: EdgeInsets.all(16),
+                child: Text('لم يخصص مدير الشبكة أي باقات لحسابك بعد.')));
+            return Column(children: [
+              ...packages.map((p) {
+                _quantities.putIfAbsent(p.id, () => TextEditingController());
+                return Card(child: ListTile(
+                  title: Text(p.name),
+                  subtitle: Text('${p.dataMb} MB · ${p.durationMinutes} دقيقة · ${p.validityDays} يوم · ${p.priceMinor} ${p.currencyCode}'),
+                  trailing: SizedBox(width: 84, child: TextField(
+                    controller: _quantities[p.id],
+                    keyboardType: TextInputType.number,
+                    textAlign: TextAlign.center,
+                    decoration: const InputDecoration(labelText: 'الكمية'),
+                  )),
+                ));
+              }),
+              const SizedBox(height: 8),
+              SizedBox(width: double.infinity, child: FilledButton.icon(
+                onPressed: _busy ? null : _submit,
+                icon: const Icon(Icons.send),
+                label: _busy ? const Text('جارٍ الإرسال...') : const Text('إرسال طلب الكروت'),
+              )),
+            ]);
+          },
+        ),
+        const Divider(height: 32),
+        Text('سجل طلباتي', style: Theme.of(context).textTheme.titleLarge),
+        const SizedBox(height: 8),
+        FutureBuilder<List<Map<String, Object?>>>(
+          future: _requests,
+          builder: (context, snapshot) {
+            if (snapshot.connectionState == ConnectionState.waiting)
+              return const Center(child: CircularProgressIndicator());
+            if (snapshot.hasError) return Text(snapshot.error.toString());
+            final requests = snapshot.data ?? [];
+            if (requests.isEmpty) return const Text('لا توجد طلبات سابقة.');
+            return Column(children: requests.map((r) => Card(
+              child: ListTile(
+                title: Text(r['request_number'] as String),
+                subtitle: Text('إجمالي الكروت: ${r['requested_total']} · الحالة: ${r['status']}'),
+                trailing: const Icon(Icons.receipt_long),
+              ),
+            )).toList());
+          },
+        ),
+      ]),
+    ),
+  );
+}
