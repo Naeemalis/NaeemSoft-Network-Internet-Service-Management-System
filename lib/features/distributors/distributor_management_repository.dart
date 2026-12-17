@@ -451,4 +451,267 @@ class DistributorManagementRepository {
       WHERE d.user_id = ? ORDER BY r.requested_at DESC
     ''', [actor.id]);
   }
+
+  /// Delivers approved quantities into the distributor's stock ledger.
+  /// Approval alone never changes stock; this action is explicit and idempotent.
+  Future<void> deliverApprovedVoucherRequest({
+    required AuthenticatedUser actor,
+    required int requestId,
+    String? note,
+  }) async {
+    _requireManager(actor, 'distributors.requests.review');
+    final db = await _database.database;
+    final now = DateTime.now().toUtc().toIso8601String();
+    await db.transaction((txn) async {
+      final requests = await txn.query('voucher_requests',
+        where: 'id = ?', whereArgs: [requestId], limit: 1);
+      if (requests.isEmpty || requests.first['status'] != 'approved') {
+        throw StateError('يجب أن يكون الطلب معتمداً ولم يسبق تسليمه.');
+      }
+      final distributorId = requests.first['distributor_id'] as int;
+      final items = await txn.query('voucher_request_items',
+        where: 'request_id = ?', whereArgs: [requestId]);
+      if (items.isEmpty) throw StateError('الطلب لا يحتوي على أصناف.');
+      for (final item in items) {
+        final quantity = item['approved_quantity'] as int? ??
+            item['requested_quantity'] as int;
+        if (quantity <= 0) throw StateError('كمية التسليم غير صحيحة.');
+        await txn.insert('distributor_stock_movements', {
+          'distributor_id': distributorId,
+          'package_id': item['package_id'],
+          'movement_type': 'delivery',
+          'quantity': quantity,
+          'reference_type': 'voucher_request',
+          'reference_id': requestId,
+          'note': note?.trim(),
+          'actor_user_id': actor.id,
+          'occurred_at': now,
+        });
+      }
+      await txn.update('voucher_requests', {'status': 'fulfilled'},
+        where: 'id = ? AND status = ?', whereArgs: [requestId, 'approved']);
+      await txn.insert('audit_log', {
+        'actor_user_id': actor.id,
+        'action_key': 'vouchers.request_delivered',
+        'target_type': 'voucher_request',
+        'target_id': requestId.toString(),
+        'details_json': jsonEncode({'note': note}),
+        'occurred_at': now,
+      });
+    });
+  }
+
+  /// Records retail sales reported by the distributor and consumes their stock.
+  /// A sale is operational reporting; it does not automatically settle the network account.
+  Future<int> recordDistributorSale({
+    required AuthenticatedUser actor,
+    required int packageId,
+    required int quantity,
+    required int unitPriceMinor,
+    required String currencyCode,
+    String? note,
+  }) async {
+    _requireDistributor(actor);
+    if (quantity <= 0 || unitPriceMinor < 0 || currencyCode.trim().isEmpty) {
+      throw ArgumentError('بيانات البيع غير صحيحة.');
+    }
+    final db = await _database.database;
+    final now = DateTime.now().toUtc().toIso8601String();
+    return db.transaction((txn) async {
+      final profiles = await txn.query('distributors',
+        columns: ['id'], where: "user_id = ? AND status = 'approved'",
+        whereArgs: [actor.id], limit: 1);
+      if (profiles.isEmpty) throw StateError('حساب الموزع غير معتمد أو موقوف.');
+      final distributorId = profiles.first['id'] as int;
+      final stockRows = await txn.rawQuery('''
+        SELECT COALESCE(SUM(CASE
+          WHEN movement_type IN ('delivery','return_in','adjustment_in') THEN quantity
+          WHEN movement_type IN ('sale','return_out','adjustment_out') THEN -quantity
+          ELSE 0 END),0) AS balance
+        FROM distributor_stock_movements
+        WHERE distributor_id = ? AND package_id = ?
+      ''', [distributorId, packageId]);
+      final available = (stockRows.first['balance'] as int?) ?? 0;
+      if (quantity > available) {
+        throw StateError('المخزون غير كافٍ. المتاح: $available كرت.');
+      }
+      final packageRows = await txn.query('voucher_packages',
+        columns: ['currency_code'], where: 'id = ? AND is_active = 1',
+        whereArgs: [packageId], limit: 1);
+      if (packageRows.isEmpty) throw StateError('الباقة غير موجودة أو غير مفعلة.');
+      final normalizedCurrency = currencyCode.trim().toUpperCase();
+      final saleId = await txn.insert('distributor_sales', {
+        'distributor_id': distributorId, 'package_id': packageId,
+        'quantity': quantity, 'unit_price_minor': unitPriceMinor,
+        'currency_code': normalizedCurrency, 'note': note?.trim(),
+        'sold_at': now,
+      });
+      await txn.insert('distributor_stock_movements', {
+        'distributor_id': distributorId, 'package_id': packageId,
+        'movement_type': 'sale', 'quantity': quantity,
+        'reference_type': 'distributor_sale', 'reference_id': saleId,
+        'note': note?.trim(), 'actor_user_id': actor.id, 'occurred_at': now,
+      });
+      await txn.insert('audit_log', {
+        'actor_user_id': actor.id, 'action_key': 'distributors.sale_recorded',
+        'target_type': 'distributor_sale', 'target_id': saleId.toString(),
+        'details_json': jsonEncode({'package_id': packageId, 'quantity': quantity,
+          'unit_price_minor': unitPriceMinor, 'currency_code': normalizedCurrency}),
+        'occurred_at': now,
+      });
+      return saleId;
+    });
+  }
+
+  /// Adds a manager-entered charge, payment, or adjustment to the distributor account.
+  /// Debit increases the amount due to the network; credit reduces it.
+  Future<int> recordDistributorAccountEntry({
+    required AuthenticatedUser actor,
+    required int distributorId,
+    required String entryType,
+    required String direction,
+    required int amountMinor,
+    required String currencyCode,
+    String? referenceType,
+    int? referenceId,
+    String? note,
+  }) async {
+    _requireManager(actor, 'distributors.manage');
+    const allowedTypes = {'charge', 'payment', 'adjustment'};
+    if (!allowedTypes.contains(entryType) ||
+        (direction != 'debit' && direction != 'credit') ||
+        amountMinor <= 0 || currencyCode.trim().isEmpty) {
+      throw ArgumentError('بيانات القيد المالي غير صحيحة.');
+    }
+    final db = await _database.database;
+    final distributor = await db.query('distributors',
+      columns: ['id'], where: 'id = ?', whereArgs: [distributorId], limit: 1);
+    if (distributor.isEmpty) throw StateError('الموزع غير موجود.');
+    final now = DateTime.now().toUtc().toIso8601String();
+    return db.transaction((txn) async {
+      final id = await txn.insert('distributor_account_entries', {
+        'distributor_id': distributorId, 'entry_type': entryType,
+        'direction': direction, 'amount_minor': amountMinor,
+        'currency_code': currencyCode.trim().toUpperCase(),
+        'reference_type': referenceType, 'reference_id': referenceId,
+        'note': note?.trim(), 'actor_user_id': actor.id, 'occurred_at': now,
+      });
+      await txn.insert('audit_log', {
+        'actor_user_id': actor.id, 'action_key': 'distributors.account_entry_recorded',
+        'target_type': 'distributor_account_entry', 'target_id': id.toString(),
+        'details_json': jsonEncode({'entry_type': entryType, 'direction': direction,
+          'amount_minor': amountMinor, 'currency_code': currencyCode.trim().toUpperCase(),
+          'reference_type': referenceType, 'reference_id': referenceId}),
+        'occurred_at': now,
+      });
+      return id;
+    });
+  }
+
+  Future<List<Map<String, Object?>>> listDistributorStock(
+    AuthenticatedUser actor, {int? distributorId}) async {
+    final db = await _database.database;
+    int targetId;
+    if (actor.roleKey == 'system_manager') {
+      _requireManager(actor, 'distributors.manage');
+      if (distributorId == null) {
+        return db.rawQuery('''
+          SELECT d.id AS distributor_id, d.business_name, p.id AS package_id,
+            p.package_name, p.currency_code,
+            COALESCE(SUM(CASE
+              WHEN m.movement_type IN ('delivery','return_in','adjustment_in') THEN m.quantity
+              WHEN m.movement_type IN ('sale','return_out','adjustment_out') THEN -m.quantity
+              ELSE 0 END),0) AS stock_balance
+          FROM distributors d CROSS JOIN voucher_packages p
+          LEFT JOIN distributor_stock_movements m
+            ON m.distributor_id=d.id AND m.package_id=p.id
+          GROUP BY d.id,p.id ORDER BY d.business_name,p.package_name
+        ''');
+      }
+      targetId = distributorId;
+    } else {
+      _requireDistributor(actor);
+      final rows = await db.query('distributors', columns: ['id'],
+        where: "user_id = ? AND status = 'approved'", whereArgs: [actor.id], limit: 1);
+      if (rows.isEmpty) throw StateError('حساب الموزع غير معتمد أو موقوف.');
+      targetId = rows.first['id'] as int;
+      if (distributorId != null && distributorId != targetId) {
+        throw StateError('لا يمكنك الاطلاع على مخزون موزع آخر.');
+      }
+    }
+    return db.rawQuery('''
+      SELECT d.id AS distributor_id, d.business_name, p.id AS package_id,
+        p.package_name, p.currency_code,
+        COALESCE(SUM(CASE
+          WHEN m.movement_type IN ('delivery','return_in','adjustment_in') THEN m.quantity
+          WHEN m.movement_type IN ('sale','return_out','adjustment_out') THEN -m.quantity
+          ELSE 0 END),0) AS stock_balance
+      FROM distributors d CROSS JOIN voucher_packages p
+      LEFT JOIN distributor_stock_movements m
+        ON m.distributor_id=d.id AND m.package_id=p.id
+      WHERE d.id = ? GROUP BY d.id,p.id ORDER BY p.package_name
+    ''', [targetId]);
+  }
+
+  Future<List<Map<String, Object?>>> listDistributorAccount(
+    AuthenticatedUser actor, {int? distributorId}) async {
+    final db = await _database.database;
+    int targetId;
+    if (actor.roleKey == 'system_manager') {
+      _requireManager(actor, 'distributors.manage');
+      if (distributorId == null) {
+        return db.rawQuery('''
+          SELECT d.id AS distributor_id, d.business_name, e.currency_code,
+            COALESCE(SUM(CASE WHEN e.direction='debit' THEN e.amount_minor
+              WHEN e.direction='credit' THEN -e.amount_minor ELSE 0 END),0) AS balance_minor
+          FROM distributors d LEFT JOIN distributor_account_entries e ON e.distributor_id=d.id
+          GROUP BY d.id,e.currency_code ORDER BY d.business_name,e.currency_code
+        ''');
+      }
+      targetId = distributorId;
+    } else {
+      _requireDistributor(actor);
+      final rows = await db.query('distributors', columns: ['id'],
+        where: "user_id = ? AND status = 'approved'", whereArgs: [actor.id], limit: 1);
+      if (rows.isEmpty) throw StateError('حساب الموزع غير معتمد أو موقوف.');
+      targetId = rows.first['id'] as int;
+      if (distributorId != null && distributorId != targetId) {
+        throw StateError('لا يمكنك الاطلاع على حساب موزع آخر.');
+      }
+    }
+    return db.rawQuery('''
+      SELECT d.id AS distributor_id, d.business_name, e.currency_code,
+        COALESCE(SUM(CASE WHEN e.direction='debit' THEN e.amount_minor
+          WHEN e.direction='credit' THEN -e.amount_minor ELSE 0 END),0) AS balance_minor
+      FROM distributors d LEFT JOIN distributor_account_entries e ON e.distributor_id=d.id
+      WHERE d.id = ? GROUP BY d.id,e.currency_code ORDER BY e.currency_code
+    ''', [targetId]);
+  }
+
+  Future<List<Map<String, Object?>>> listDistributorSales(
+    AuthenticatedUser actor, {int? distributorId}) async {
+    final db = await _database.database;
+    if (actor.roleKey == 'system_manager') {
+      _requireManager(actor, 'distributors.manage');
+    } else {
+      _requireDistributor(actor);
+      final rows = await db.query('distributors', columns: ['id'],
+        where: "user_id = ? AND status = 'approved'", whereArgs: [actor.id], limit: 1);
+      if (rows.isEmpty) throw StateError('حساب الموزع غير معتمد أو موقوف.');
+      final ownId = rows.first['id'] as int;
+      if (distributorId != null && distributorId != ownId) {
+        throw StateError('لا يمكنك الاطلاع على مبيعات موزع آخر.');
+      }
+      distributorId = ownId;
+    }
+    final where = distributorId == null ? '' : 'WHERE s.distributor_id = ?';
+    return db.rawQuery('''
+      SELECT s.*, d.business_name, p.package_name,
+        (s.quantity * s.unit_price_minor) AS total_minor
+      FROM distributor_sales s JOIN distributors d ON d.id=s.distributor_id
+      JOIN voucher_packages p ON p.id=s.package_id
+      $where ORDER BY s.sold_at DESC
+    ''', distributorId == null ? [] : [distributorId]);
+  }
+
 }
