@@ -740,6 +740,68 @@ class DistributorManagementRepository {
     ''', [targetId]);
   }
 
+  /// Lists actual voucher identities. Distributors can only see their own cards.
+  Future<List<Map<String, Object?>>> listVoucherCredentials(
+    AuthenticatedUser actor, {String? status}) async {
+    final db = await _database.database;
+    if (actor.roleKey == 'system_manager') {
+      _requireManager(actor, 'distributors.manage');
+      final where = status == null ? '' : 'WHERE v.status = ?';
+      return db.rawQuery('''
+        SELECT v.id, v.username, v.package_snapshot_json, v.status,
+          v.created_at, v.delivered_at, v.sold_at, v.activated_at, v.expires_at,
+          d.business_name, p.package_name
+        FROM vouchers v
+        JOIN distributors d ON d.id = v.distributor_id
+        JOIN voucher_packages p ON p.id = v.package_id
+        $where ORDER BY v.id DESC
+      ''', status == null ? [] : [status]);
+    }
+    _requireDistributor(actor);
+    final profiles = await db.query('distributors', columns: ['id'],
+      where: "user_id = ? AND status = 'approved'", whereArgs: [actor.id], limit: 1);
+    if (profiles.isEmpty) throw StateError('حساب الموزع غير معتمد أو موقوف.');
+    final distributorId = profiles.first['id'] as int;
+    final where = status == null
+      ? 'WHERE v.distributor_id = ?'
+      : 'WHERE v.distributor_id = ? AND v.status = ?';
+    return db.rawQuery('''
+      SELECT v.id, v.username, v.package_snapshot_json, v.status,
+        v.created_at, v.delivered_at, v.sold_at, v.activated_at, v.expires_at,
+        d.business_name, p.package_name
+      FROM vouchers v
+      JOIN distributors d ON d.id = v.distributor_id
+      JOIN voucher_packages p ON p.id = v.package_id
+      $where ORDER BY v.id DESC
+    ''', status == null ? [distributorId] : [distributorId, status]);
+  }
+
+  /// Decrypts a card password only for its owning distributor or an authorized manager.
+  Future<String> revealVoucherPassword(
+    AuthenticatedUser actor, int voucherId) async {
+    final db = await _database.database;
+    final rows = await db.query('vouchers',
+      where: 'id = ?', whereArgs: [voucherId], limit: 1);
+    if (rows.isEmpty) throw StateError('الكرت غير موجود.');
+    final voucher = rows.first;
+    if (actor.roleKey == 'system_manager') {
+      _requireManager(actor, 'distributors.manage');
+    } else {
+      _requireDistributor(actor);
+      final owners = await db.query('distributors', columns: ['id'],
+        where: "user_id = ? AND status = 'approved'", whereArgs: [actor.id], limit: 1);
+      if (owners.isEmpty || owners.first['id'] != voucher['distributor_id']) {
+        throw StateError('لا يمكنك عرض بيانات كرت لا يخص حسابك.');
+      }
+    }
+    return _credentialStore.revealPassword(
+      username: voucher['username'] as String,
+      encryptedPassword: voucher['encrypted_password'] as String,
+      nonce: voucher['encryption_nonce'] as String,
+      mac: voucher['encryption_mac'] as String,
+    );
+  }
+
   Future<List<Map<String, Object?>>> listDistributorSales(
     AuthenticatedUser actor, {int? distributorId}) async {
     final db = await _database.database;
