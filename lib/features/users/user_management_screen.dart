@@ -91,8 +91,10 @@ class _UserManagementScreenState extends State<UserManagementScreen> {
                         account.isActive ? 'إيقاف الحساب' : 'تفعيل الحساب')),
                     ]),
               ));
-            }));
-        })),
+            },
+          );
+        },
+      ),
   );
 }
 
