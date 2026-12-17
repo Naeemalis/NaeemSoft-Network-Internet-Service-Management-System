@@ -580,6 +580,8 @@ class DistributorManagementRepository {
     const allowedTypes = {'charge', 'payment', 'adjustment'};
     if (!allowedTypes.contains(entryType) ||
         (direction != 'debit' && direction != 'credit') ||
+        (entryType == 'charge' && direction != 'debit') ||
+        (entryType == 'payment' && direction != 'credit') ||
         amountMinor <= 0 || currencyCode.trim().isEmpty) {
       throw ArgumentError('بيانات القيد المالي غير صحيحة.');
     }
