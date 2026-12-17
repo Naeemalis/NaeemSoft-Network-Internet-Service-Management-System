@@ -115,7 +115,7 @@ class _DistributorManagementScreenState extends State<DistributorManagementScree
       appBar: AppBar(
         title: const Text('إدارة الموزعين والكروت'),
         bottom: TabBar(controller: _tabs, tabs: const [
-          Tab(text: 'الموزعون'), Tab(text: 'طلبات الكروت'), Tab(text: 'الباقات'),
+          Tab(text: 'الموزعون'), Tab(text: 'الباقات'), Tab(text: 'طلبات الكروت'),
         ]),
       ),
       floatingActionButton: FloatingActionButton.extended(
