@@ -1,8 +1,8 @@
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
-import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import '../../data/local/app_database.dart';
+import 'router_credential_vault.dart';
 import '../auth/auth_repository.dart';
 
 class RouterProfilesScreen extends StatefulWidget {
@@ -15,7 +15,7 @@ class RouterProfilesScreen extends StatefulWidget {
 
 class _RouterProfilesScreenState extends State<RouterProfilesScreen> {
   final _db = AppDatabase.instance;
-  final _secureStorage = const FlutterSecureStorage();
+  final _credentialVault = const RouterCredentialVault();
   late Future<List<Map<String, Object?>>> _routers;
 
   @override
@@ -165,10 +165,8 @@ class _RouterProfilesScreenState extends State<RouterProfilesScreen> {
     final now = DateTime.now().toUtc().toIso8601String();
     final stableKey = 'router_${DateTime.now().microsecondsSinceEpoch}';
     final credentialReference = 'naeemsoft.router.credentials.$stableKey';
-    await _secureStorage.write(
-      key: credentialReference,
-      value: jsonEncode({'username': username, 'password': password}),
-    );
+    await _credentialVault.write(
+      reference: credentialReference, username: username, password: password);
     try {
       await db.transaction((txn) async {
         final deviceId = await txn.insert('network_devices', {
@@ -204,7 +202,7 @@ class _RouterProfilesScreenState extends State<RouterProfilesScreen> {
         });
       });
     } catch (_) {
-      await _secureStorage.delete(key: credentialReference);
+      await _credentialVault.delete(credentialReference);
       rethrow;
     }
   }
