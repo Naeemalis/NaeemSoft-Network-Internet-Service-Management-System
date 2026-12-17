@@ -27,11 +27,13 @@ The `feature/android-foundation` branch now includes:
 - Distributor portal for submitting voucher requests, plus manager review/approval/rejection and audit events.
 - SQLite schema version 3 migration for distributor profiles, package entitlements, and voucher request records.
 - SQLite schema version 4 for distributor stock movements, distributor-reported sales, and a currency-separated debit/credit account ledger.
+- SQLite schema version 5 for unique voucher credentials, encrypted passwords, distributor ownership, and package snapshots.
+- Voucher delivery now generates one unique credential per approved card; reported distributor sales consume matching assigned credentials.
 - Explicit delivery of approved requests into stock, sale stock validation, and audit events for stock/account operations.
 - Customer-session screen shell and vendor-neutral device adapter contract.
 - Password-hashing unit tests and architecture documentation.
 
-This remains an early development foundation, **not a verified Android build**. Router integration, automatic device discovery, Android Keystore credential storage, Kotlin background services, unique voucher credential generation, router/authentication provisioning, printing, automated wholesale/commission settlement, cashbox posting, automatic receivables, and physical-device tests are still pending. Distributor quantity stock, reported sales, and manager-entered debit/credit account entries are implemented as local ledger foundations, but they are not yet linked to a cashbox or router redemption events. Android platform/Gradle scaffold has not yet been verified, and no APK is available.
+This remains an early development foundation, **not a verified Android build**. Router integration, automatic device discovery, Kotlin background services, router/authentication provisioning, individual credential reveal screens, printing, automated wholesale/commission settlement, cashbox posting, automatic receivables, and physical-device tests are still pending. Distributor quantity stock, reported sales, and manager-entered debit/credit account entries are implemented as local ledger foundations, but they are not yet linked to a cashbox or router redemption events. Android platform/Gradle scaffold has not yet been verified, and no APK is available.
 
 ## Documentation
 - [User accounts and permissions](docs/architecture/user-accounts-and-permissions.md)
