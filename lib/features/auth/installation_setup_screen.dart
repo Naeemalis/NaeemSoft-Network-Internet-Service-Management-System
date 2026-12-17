@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import '../../data/local/app_database.dart';
 import 'auth_repository.dart';
 import 'login_screen.dart';
 
