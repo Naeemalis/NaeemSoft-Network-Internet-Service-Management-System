@@ -26,6 +26,8 @@ The `feature/android-foundation` branch now includes:
 - Voucher package definitions and per-distributor package entitlements with per-request, daily, and monthly quantity limits.
 - Distributor portal for submitting voucher requests, plus manager review/approval/rejection and audit events.
 - SQLite schema version 3 migration for distributor profiles, package entitlements, and voucher request records.
+- SQLite schema version 4 for distributor stock movements, distributor-reported sales, and a currency-separated debit/credit account ledger.
+- Explicit delivery of approved requests into stock, sale stock validation, and audit events for stock/account operations.
 - Customer-session screen shell and vendor-neutral device adapter contract.
 - Password-hashing unit tests and architecture documentation.
 
