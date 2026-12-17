@@ -14,13 +14,14 @@ class _DistributorManagementScreenState extends State<DistributorManagementScree
     with SingleTickerProviderStateMixin {
   final _repo = DistributorManagementRepository();
   late final TabController _tabs;
+  late Future<List<VoucherPackageRecord>> _packages;
   late Future<List<DistributorRecord>> _distributors;
   late Future<List<Map<String, Object?>>> _requests;
 
   @override
   void initState() {
     super.initState();
-    _tabs = TabController(length: 2, vsync: this);
+    _tabs = TabController(length: 3, vsync: this);
     _reload();
   }
 
@@ -33,6 +34,7 @@ class _DistributorManagementScreenState extends State<DistributorManagementScree
   void _reload() {
     _distributors = _repo.listDistributors(widget.actor);
     _requests = _repo.listVoucherRequests(widget.actor);
+    _packages = _repo.listPackages(widget.actor);
   }
 
   Future<void> _createDistributor() async {
@@ -71,6 +73,27 @@ class _DistributorManagementScreenState extends State<DistributorManagementScree
     } catch (e) { _showError(e); }
   }
 
+  Future<void> _createPackage() async {
+    final saved = await showDialog<bool>(context: context,
+      builder: (_) => _CreatePackageDialog(repository: _repo, actor: widget.actor));
+    if (saved == true && mounted) setState(_reload);
+  }
+
+  Future<void> _assignPackage() async {
+    final distributors = await _repo.listDistributors(widget.actor);
+    final packages = await _repo.listPackages(widget.actor);
+    if (!mounted) return;
+    final approved = distributors.where((d) => d.status == 'approved').toList();
+    if (approved.isEmpty || packages.isEmpty) {
+      _showError(StateError('اعتمد موزعاً وأنشئ باقة أولاً.'));
+      return;
+    }
+    final saved = await showDialog<bool>(context: context,
+      builder: (_) => _AssignPackageDialog(repository: _repo, actor: widget.actor,
+        distributors: approved, packages: packages));
+    if (saved == true && mounted) setState(_reload);
+  }
+
   Future<void> _reviewRequest(Map<String, Object?> request, bool approve) async {
     final id = request['id'] as int;
     try {
@@ -92,7 +115,7 @@ class _DistributorManagementScreenState extends State<DistributorManagementScree
       appBar: AppBar(
         title: const Text('إدارة الموزعين والكروت'),
         bottom: TabBar(controller: _tabs, tabs: const [
-          Tab(text: 'الموزعون'), Tab(text: 'طلبات الكروت'),
+          Tab(text: 'الموزعون'), Tab(text: 'طلبات الكروت'), Tab(text: 'الباقات'),
         ]),
       ),
       floatingActionButton: FloatingActionButton.extended(
@@ -148,6 +171,47 @@ class _DistributorManagementScreenState extends State<DistributorManagementScree
             );
           },
         ),
+        FutureBuilder<List<VoucherPackageRecord>>(
+          future: _packages,
+          builder: (context, snapshot) {
+            if (snapshot.connectionState == ConnectionState.waiting)
+              return const Center(child: CircularProgressIndicator());
+            if (snapshot.hasError) return Center(child: Text(snapshot.error.toString()));
+            final packages = snapshot.data ?? [];
+            return Column(children: [
+              Padding(
+                padding: const EdgeInsets.all(12),
+                child: Row(children: [
+                  Expanded(child: OutlinedButton.icon(
+                    onPressed: _createPackage,
+                    icon: const Icon(Icons.add_box_outlined),
+                    label: const Text('إنشاء باقة'),
+                  )),
+                  const SizedBox(width: 8),
+                  Expanded(child: FilledButton.icon(
+                    onPressed: _assignPackage,
+                    icon: const Icon(Icons.assignment_ind_outlined),
+                    label: const Text('تخصيص لموزع'),
+                  )),
+                ]),
+              ),
+              Expanded(child: packages.isEmpty
+                ? const Center(child: Text('لا توجد باقات معرفة بعد.'))
+                : ListView.separated(
+                    padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+                    itemCount: packages.length,
+                    separatorBuilder: (_, __) => const SizedBox(height: 8),
+                    itemBuilder: (context, index) {
+                      final p = packages[index];
+                      return Card(child: ListTile(
+                        title: Text(p.name),
+                        subtitle: Text('${p.dataMb} MB · ${p.durationMinutes} دقيقة · صلاحية ${p.validityDays} يوم · ${p.priceMinor} ${p.currencyCode}'),
+                      ));
+                    },
+                  )),
+            ]);
+          },
+        ),
         FutureBuilder<List<Map<String, Object?>>>(
           future: _requests,
           builder: (context, snapshot) {
@@ -180,6 +244,109 @@ class _DistributorManagementScreenState extends State<DistributorManagementScree
         ),
       ]),
     ),
+  );
+}
+
+class _CreatePackageDialog extends StatefulWidget {
+  const _CreatePackageDialog({required this.repository, required this.actor});
+  final DistributorManagementRepository repository;
+  final AuthenticatedUser actor;
+  @override
+  State<_CreatePackageDialog> createState() => _CreatePackageDialogState();
+}
+class _CreatePackageDialogState extends State<_CreatePackageDialog> {
+  final _form = GlobalKey<FormState>();
+  final _name = TextEditingController(), _data = TextEditingController(),
+    _duration = TextEditingController(), _validity = TextEditingController(),
+    _price = TextEditingController(), _currency = TextEditingController(text: 'DJF');
+  bool _busy = false;
+  @override
+  void dispose() { _name.dispose(); _data.dispose(); _duration.dispose(); _validity.dispose(); _price.dispose(); _currency.dispose(); super.dispose(); }
+  Widget _field(TextEditingController c, String label, {bool numeric = false}) =>
+    TextFormField(controller: c, keyboardType: numeric ? TextInputType.number : TextInputType.text,
+      decoration: InputDecoration(labelText: label),
+      validator: (v) => v == null || v.trim().isEmpty ? 'هذا الحقل مطلوب' :
+        numeric && int.tryParse(v.trim()) == null ? 'أدخل رقماً صحيحاً' : null);
+  Future<void> _save() async {
+    if (!_form.currentState!.validate()) return;
+    setState(() => _busy = true);
+    try {
+      await widget.repository.createPackage(actor: widget.actor, name: _name.text,
+        dataMb: int.parse(_data.text), durationMinutes: int.parse(_duration.text),
+        validityDays: int.parse(_validity.text), priceMinor: int.parse(_price.text),
+        currencyCode: _currency.text);
+      if (mounted) Navigator.pop(context, true);
+    } catch (e) { if (mounted) { setState(() => _busy = false); ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString()))); } }
+  }
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    title: const Text('تعريف باقة كروت'),
+    content: SizedBox(width: 420, child: Form(key: _form, child: SingleChildScrollView(
+      child: Column(mainAxisSize: MainAxisSize.min, children: [
+        _field(_name, 'اسم الباقة'), _field(_data, 'حجم البيانات MB', numeric: true),
+        _field(_duration, 'مدة الاستخدام بالدقائق', numeric: true),
+        _field(_validity, 'فترة الصلاحية بالأيام', numeric: true),
+        _field(_price, 'السعر بأصغر وحدة نقدية', numeric: true),
+        _field(_currency, 'رمز العملة'),
+      ])))),
+    actions: [
+      TextButton(onPressed: _busy ? null : () => Navigator.pop(context), child: const Text('إلغاء')),
+      FilledButton(onPressed: _busy ? null : _save, child: _busy ? const CircularProgressIndicator() : const Text('حفظ الباقة')),
+    ],
+  );
+}
+
+class _AssignPackageDialog extends StatefulWidget {
+  const _AssignPackageDialog({required this.repository, required this.actor, required this.distributors, required this.packages});
+  final DistributorManagementRepository repository;
+  final AuthenticatedUser actor;
+  final List<DistributorRecord> distributors;
+  final List<VoucherPackageRecord> packages;
+  @override
+  State<_AssignPackageDialog> createState() => _AssignPackageDialogState();
+}
+class _AssignPackageDialogState extends State<_AssignPackageDialog> {
+  int? _distributor, _package;
+  final _max = TextEditingController(text: '50'), _daily = TextEditingController(), _monthly = TextEditingController();
+  bool _busy = false;
+  @override
+  void dispose() { _max.dispose(); _daily.dispose(); _monthly.dispose(); super.dispose(); }
+  Future<void> _save() async {
+    final max = int.tryParse(_max.text);
+    final daily = _daily.text.trim().isEmpty ? null : int.tryParse(_daily.text);
+    final monthly = _monthly.text.trim().isEmpty ? null : int.tryParse(_monthly.text);
+    if (_distributor == null || _package == null || max == null ||
+        (_daily.text.trim().isNotEmpty && daily == null) ||
+        (_monthly.text.trim().isNotEmpty && monthly == null)) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('أكمل البيانات بأرقام صحيحة.')));
+      return;
+    }
+    setState(() => _busy = true);
+    try {
+      await widget.repository.assignPackageLimit(actor: widget.actor,
+        distributorId: _distributor!, packageId: _package!,
+        maxCardsPerRequest: max, dailyCardLimit: daily, monthlyCardLimit: monthly);
+      if (mounted) Navigator.pop(context, true);
+    } catch (e) { if (mounted) { setState(() => _busy = false); ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString()))); } }
+  }
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    title: const Text('تخصيص باقة لموزع'),
+    content: SizedBox(width: 420, child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
+      DropdownButtonFormField<int>(value: _distributor, decoration: const InputDecoration(labelText: 'الموزع'),
+        items: widget.distributors.map((d) => DropdownMenuItem(value: d.id, child: Text(d.businessName))).toList(),
+        onChanged: (v) => setState(() => _distributor = v)),
+      DropdownButtonFormField<int>(value: _package, decoration: const InputDecoration(labelText: 'الباقة'),
+        items: widget.packages.map((p) => DropdownMenuItem(value: p.id, child: Text(p.name))).toList(),
+        onChanged: (v) => setState(() => _package = v)),
+      TextField(controller: _max, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'الحد الأقصى لكل طلب')),
+      TextField(controller: _daily, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'الحد اليومي (اختياري)')),
+      TextField(controller: _monthly, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'الحد الشهري (اختياري)')),
+    ]))),
+    actions: [
+      TextButton(onPressed: _busy ? null : () => Navigator.pop(context), child: const Text('إلغاء')),
+      FilledButton(onPressed: _busy ? null : _save, child: _busy ? const CircularProgressIndicator() : const Text('تخصيص')),
+    ],
   );
 }
 
