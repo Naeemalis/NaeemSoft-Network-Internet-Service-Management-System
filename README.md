@@ -32,10 +32,11 @@ The `feature/android-foundation` branch now includes:
 - Manager and approved-distributor voucher inventory screens list card identities with ownership-scoped password reveal and copy-to-clipboard.
 - Selected assigned vouchers can be exported to an on-demand A4 PDF sheet (up to ten cards per page) with Arabic labels and network/package names using an installed Android Noto Arabic font.
 - Explicit delivery of approved requests into stock, sale stock validation, and audit events for stock/account operations.
+- Manager-entered router profile screen for vendor/model/address/port/protocol and Hotspot/PPPoE mode; management credentials are stored through Android secure storage, not SQLite.
 - Customer-session screen shell and vendor-neutral device adapter contract.
 - Password-hashing unit tests and architecture documentation.
 
-This remains an early development foundation, **not a verified Android build**. Router integration, automatic device discovery, Kotlin background services, router/authentication provisioning, router-driven first-authentication activation and expiry enforcement, automatic wholesale/commission settlement, cashbox posting, automatic receivables, and physical-device tests are still pending. Distributor quantity stock, individual voucher identities, reported sales, and manager-entered debit/credit account entries are implemented as local foundations, but they are not yet linked to a cashbox, router redemption events, or customer activation. Android platform/Gradle scaffold has not yet been verified, and no APK is available.
+This remains an early development foundation, **not a verified Android build**. Vendor-specific router connection tests/adapters, automatic device discovery, Kotlin background services, router/authentication provisioning, router-driven first-authentication activation and expiry enforcement, automatic wholesale/commission settlement, cashbox posting, automatic receivables, and physical-device tests are still pending. Distributor quantity stock, individual voucher identities, reported sales, and manager-entered debit/credit account entries are implemented as local foundations, but they are not yet linked to a cashbox, router redemption events, or customer activation. Android platform/Gradle scaffold has not yet been verified, and no APK is available.
 
 ## Documentation
 - [User accounts and permissions](docs/architecture/user-accounts-and-permissions.md)
@@ -44,6 +45,7 @@ This remains an early development foundation, **not a verified Android build**. 
 - [Voucher card printing](docs/architecture/voucher-printing.md)
 - [Android foundation and implementation sequence](docs/architecture/android-foundation.md)
 - [Network device onboarding and discovery](docs/architecture/network-device-onboarding.md)
+- [Router profile configuration](docs/architecture/router-profile-configuration.md)
 - [Customer session management requirements](docs/requirements/customer-session-management.md)
 
 ## Development checks
