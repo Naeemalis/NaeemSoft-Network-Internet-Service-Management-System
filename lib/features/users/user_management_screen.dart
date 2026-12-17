@@ -95,6 +95,7 @@ class _UserManagementScreenState extends State<UserManagementScreen> {
           );
         },
       ),
+    ),
   );
 }
 
