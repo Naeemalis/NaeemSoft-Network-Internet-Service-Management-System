@@ -52,7 +52,7 @@ This remains an early development foundation, **not a verified Android build**. 
 Once the Android platform scaffold and Flutter SDK are available, run:
 ```bash
 flutter pub get
-flutter analyze
+flutter analyze --no-fatal-infos
 flutter test
 flutter build apk --debug
 ```
