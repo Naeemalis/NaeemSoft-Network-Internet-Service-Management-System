@@ -347,7 +347,7 @@ class _DistributorManagementScreenState extends State<DistributorManagementScree
               if (rows.isEmpty) return const Text('لا توجد حركات مخزون بعد.');
               return Column(children: rows.map((row) => Card(child: ListTile(
                 title: Text('${row['business_name']} · ${row['package_name']}'),
-                subtitle: Text('الرصيد المتاح: ${row['stock_balance']} كرت'),
+                subtitle: Text('استلم: ${row['received_quantity']} · باع: ${row['sold_quantity']} · المتبقي: ${row['stock_balance']} كرت'),
               ))).toList());
             },
           ),
@@ -365,7 +365,7 @@ class _DistributorManagementScreenState extends State<DistributorManagementScree
               if (rows.isEmpty) return const Text('لا توجد قيود مالية بعد.');
               return Column(children: rows.map((row) => Card(child: ListTile(
                 title: Text(row['business_name'] as String),
-                subtitle: Text('الرصيد: ${row['balance_minor'] ?? 0} ${row['currency_code'] ?? '—'}'),
+                subtitle: Text('الاستحقاقات: ${row['charges_minor'] ?? 0} · المدفوع: ${row['payments_minor'] ?? 0} · الرصيد: ${row['balance_minor'] ?? 0} ${row['currency_code'] ?? '—'}'),
                 leading: const Icon(Icons.account_balance_wallet_outlined),
               ))).toList());
             },
