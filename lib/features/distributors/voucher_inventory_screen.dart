@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -99,7 +100,7 @@ class _VoucherInventoryScreenState extends State<VoucherInventoryScreen> {
     for (final path in candidates) {
       final file = File(path);
       if (await file.exists()) {
-        return pw.Font.ttf(await file.readAsBytes());
+        return pw.Font.ttf(ByteData.sublistView(await file.readAsBytes()));
       }
     }
     throw StateError(
