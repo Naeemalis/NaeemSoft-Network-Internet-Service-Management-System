@@ -17,11 +17,13 @@ class _DistributorManagementScreenState extends State<DistributorManagementScree
   late Future<List<VoucherPackageRecord>> _packages;
   late Future<List<DistributorRecord>> _distributors;
   late Future<List<Map<String, Object?>>> _requests;
+  late Future<List<Map<String, Object?>>> _stock;
+  late Future<List<Map<String, Object?>>> _accounts;
 
   @override
   void initState() {
     super.initState();
-    _tabs = TabController(length: 3, vsync: this);
+    _tabs = TabController(length: 4, vsync: this);
     _reload();
   }
 
@@ -35,6 +37,8 @@ class _DistributorManagementScreenState extends State<DistributorManagementScree
     _distributors = _repo.listDistributors(widget.actor);
     _requests = _repo.listVoucherRequests(widget.actor);
     _packages = _repo.listPackages(widget.actor);
+    _stock = _repo.listDistributorStock(widget.actor);
+    _accounts = _repo.listDistributorAccount(widget.actor);
   }
 
   Future<void> _createDistributor() async {
@@ -94,6 +98,14 @@ class _DistributorManagementScreenState extends State<DistributorManagementScree
     if (saved == true && mounted) setState(_reload);
   }
 
+  Future<void> _deliverRequest(Map<String, Object?> request) async {
+    try {
+      await _repo.deliverApprovedVoucherRequest(actor: widget.actor,
+        requestId: request['id'] as int);
+      if (mounted) setState(_reload);
+    } catch (e) { _showError(e); }
+  }
+
   Future<void> _reviewRequest(Map<String, Object?> request, bool approve) async {
     final id = request['id'] as int;
     try {
@@ -116,6 +128,7 @@ class _DistributorManagementScreenState extends State<DistributorManagementScree
         title: const Text('إدارة الموزعين والكروت'),
         bottom: TabBar(controller: _tabs, tabs: const [
           Tab(text: 'الموزعون'), Tab(text: 'الباقات'), Tab(text: 'طلبات الكروت'),
+          Tab(text: 'المخزون والحسابات'),
         ]),
       ),
       floatingActionButton: FloatingActionButton.extended(
@@ -236,12 +249,54 @@ class _DistributorManagementScreenState extends State<DistributorManagementScree
                       PopupMenuItem(value: 'approve', child: Text('موافقة')),
                       PopupMenuItem(value: 'reject', child: Text('رفض')),
                     ],
-                  ) : const Icon(Icons.receipt_long),
+                  ) : r['status'] == 'approved'
+                    ? IconButton(tooltip: 'تسليم الكروت للموزع',
+                        onPressed: () => _deliverRequest(r),
+                        icon: const Icon(Icons.local_shipping_outlined))
+                    : const Icon(Icons.receipt_long),
                 ));
               },
             );
           },
         ),
+              ListView(padding: const EdgeInsets.all(12), children: [
+          Text('مخزون الكروت لدى الموزعين',
+            style: Theme.of(context).textTheme.titleLarge),
+          const SizedBox(height: 8),
+          FutureBuilder<List<Map<String, Object?>>>(
+            future: _stock,
+            builder: (context, snapshot) {
+              if (snapshot.connectionState == ConnectionState.waiting)
+                return const LinearProgressIndicator();
+              if (snapshot.hasError) return Text(snapshot.error.toString());
+              final rows = snapshot.data ?? [];
+              if (rows.isEmpty) return const Text('لا توجد حركات مخزون بعد.');
+              return Column(children: rows.map((row) => Card(child: ListTile(
+                title: Text('${row['business_name']} · ${row['package_name']}'),
+                subtitle: Text('الرصيد المتاح: ${row['stock_balance']} كرت'),
+              ))).toList());
+            },
+          ),
+          const Divider(height: 28),
+          Text('الأرصدة المالية للموزعين',
+            style: Theme.of(context).textTheme.titleLarge),
+          const SizedBox(height: 8),
+          FutureBuilder<List<Map<String, Object?>>>(
+            future: _accounts,
+            builder: (context, snapshot) {
+              if (snapshot.connectionState == ConnectionState.waiting)
+                return const LinearProgressIndicator();
+              if (snapshot.hasError) return Text(snapshot.error.toString());
+              final rows = snapshot.data ?? [];
+              if (rows.isEmpty) return const Text('لا توجد قيود مالية بعد.');
+              return Column(children: rows.map((row) => Card(child: ListTile(
+                title: Text(row['business_name'] as String),
+                subtitle: Text('الرصيد: ${row['balance_minor'] ?? 0} ${row['currency_code'] ?? '—'}'),
+                leading: const Icon(Icons.account_balance_wallet_outlined),
+              ))).toList());
+            },
+          ),
+        ]),
       ]),
     ),
   );
