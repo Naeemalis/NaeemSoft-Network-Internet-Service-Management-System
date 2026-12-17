@@ -48,7 +48,7 @@ class _RouterProfilesScreenState extends State<RouterProfilesScreen> {
     final username = TextEditingController();
     final password = TextEditingController();
     String protocol = 'https';
-    String authMethod = 'api';
+    String authMethod = 'hotspot';
     bool saving = false;
 
     await showDialog<void>(
