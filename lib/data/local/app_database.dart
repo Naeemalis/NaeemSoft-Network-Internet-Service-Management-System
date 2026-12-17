@@ -216,57 +216,6 @@ class AppDatabase {
   }
   Future<void> _upgradeSchema(Database db, int oldVersion, int newVersion) async {
 
-    if (oldVersion < 4) {
-      
-          await db.execute('''CREATE TABLE distributor_stock_movements (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            distributor_id INTEGER NOT NULL,
-            package_id INTEGER NOT NULL,
-            movement_type TEXT NOT NULL,
-            quantity INTEGER NOT NULL CHECK(quantity > 0),
-            reference_type TEXT,
-            reference_id INTEGER,
-            note TEXT,
-            actor_user_id INTEGER NOT NULL,
-            occurred_at TEXT NOT NULL,
-            FOREIGN KEY(distributor_id) REFERENCES distributors(id),
-            FOREIGN KEY(package_id) REFERENCES voucher_packages(id),
-            FOREIGN KEY(actor_user_id) REFERENCES users(id)
-          )''');
-          await db.execute('''CREATE TABLE distributor_sales (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            distributor_id INTEGER NOT NULL,
-            package_id INTEGER NOT NULL,
-            quantity INTEGER NOT NULL CHECK(quantity > 0),
-            unit_price_minor INTEGER NOT NULL CHECK(unit_price_minor >= 0),
-            currency_code TEXT NOT NULL,
-            note TEXT,
-            sold_at TEXT NOT NULL,
-            FOREIGN KEY(distributor_id) REFERENCES distributors(id),
-            FOREIGN KEY(package_id) REFERENCES voucher_packages(id)
-          )''');
-          await db.execute('''CREATE TABLE distributor_account_entries (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            distributor_id INTEGER NOT NULL,
-            entry_type TEXT NOT NULL,
-            direction TEXT NOT NULL CHECK(direction IN ('debit','credit')),
-            amount_minor INTEGER NOT NULL CHECK(amount_minor > 0),
-            currency_code TEXT NOT NULL,
-            reference_type TEXT,
-            reference_id INTEGER,
-            note TEXT,
-            actor_user_id INTEGER NOT NULL,
-            occurred_at TEXT NOT NULL,
-            FOREIGN KEY(distributor_id) REFERENCES distributors(id),
-            FOREIGN KEY(actor_user_id) REFERENCES users(id)
-          )''');
-          await db.execute('CREATE INDEX idx_stock_distributor_package ON distributor_stock_movements(distributor_id, package_id, occurred_at)');
-          await db.execute('CREATE INDEX idx_sales_distributor_date ON distributor_sales(distributor_id, sold_at)');
-          await db.execute('CREATE INDEX idx_account_distributor_date ON distributor_account_entries(distributor_id, occurred_at)');
-      
-    }
-
-
     if (oldVersion < 3) {
       await db.execute('''CREATE TABLE distributors (
         id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL UNIQUE,
@@ -332,5 +281,56 @@ class AppDatabase {
         FOREIGN KEY(permission_key) REFERENCES permissions(permission_key)
       )''');
     }
+    if (oldVersion < 4) {
+      
+          await db.execute('''CREATE TABLE distributor_stock_movements (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            distributor_id INTEGER NOT NULL,
+            package_id INTEGER NOT NULL,
+            movement_type TEXT NOT NULL,
+            quantity INTEGER NOT NULL CHECK(quantity > 0),
+            reference_type TEXT,
+            reference_id INTEGER,
+            note TEXT,
+            actor_user_id INTEGER NOT NULL,
+            occurred_at TEXT NOT NULL,
+            FOREIGN KEY(distributor_id) REFERENCES distributors(id),
+            FOREIGN KEY(package_id) REFERENCES voucher_packages(id),
+            FOREIGN KEY(actor_user_id) REFERENCES users(id)
+          )''');
+          await db.execute('''CREATE TABLE distributor_sales (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            distributor_id INTEGER NOT NULL,
+            package_id INTEGER NOT NULL,
+            quantity INTEGER NOT NULL CHECK(quantity > 0),
+            unit_price_minor INTEGER NOT NULL CHECK(unit_price_minor >= 0),
+            currency_code TEXT NOT NULL,
+            note TEXT,
+            sold_at TEXT NOT NULL,
+            FOREIGN KEY(distributor_id) REFERENCES distributors(id),
+            FOREIGN KEY(package_id) REFERENCES voucher_packages(id)
+          )''');
+          await db.execute('''CREATE TABLE distributor_account_entries (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            distributor_id INTEGER NOT NULL,
+            entry_type TEXT NOT NULL,
+            direction TEXT NOT NULL CHECK(direction IN ('debit','credit')),
+            amount_minor INTEGER NOT NULL CHECK(amount_minor > 0),
+            currency_code TEXT NOT NULL,
+            reference_type TEXT,
+            reference_id INTEGER,
+            note TEXT,
+            actor_user_id INTEGER NOT NULL,
+            occurred_at TEXT NOT NULL,
+            FOREIGN KEY(distributor_id) REFERENCES distributors(id),
+            FOREIGN KEY(actor_user_id) REFERENCES users(id)
+          )''');
+          await db.execute('CREATE INDEX idx_stock_distributor_package ON distributor_stock_movements(distributor_id, package_id, occurred_at)');
+          await db.execute('CREATE INDEX idx_sales_distributor_date ON distributor_sales(distributor_id, sold_at)');
+          await db.execute('CREATE INDEX idx_account_distributor_date ON distributor_account_entries(distributor_id, occurred_at)');
+      
+    }
+
+
   }
 }
