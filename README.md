@@ -31,7 +31,7 @@ The `feature/android-foundation` branch now includes:
 - Customer-session screen shell and vendor-neutral device adapter contract.
 - Password-hashing unit tests and architecture documentation.
 
-This remains an early development foundation, **not a verified Android build**. Router integration, automatic device discovery, Android Keystore credential storage, Kotlin background services, actual voucher credential generation/provisioning/printing, distributor stock and settlement accounting, and physical-device tests are still pending. Android platform/Gradle scaffold has not yet been verified, and no APK is available.
+This remains an early development foundation, **not a verified Android build**. Router integration, automatic device discovery, Android Keystore credential storage, Kotlin background services, unique voucher credential generation, router/authentication provisioning, printing, automated wholesale/commission settlement, cashbox posting, automatic receivables, and physical-device tests are still pending. Distributor quantity stock, reported sales, and manager-entered debit/credit account entries are implemented as local ledger foundations, but they are not yet linked to a cashbox or router redemption events. Android platform/Gradle scaffold has not yet been verified, and no APK is available.
 
 ## Documentation
 - [User accounts and permissions](docs/architecture/user-accounts-and-permissions.md)
