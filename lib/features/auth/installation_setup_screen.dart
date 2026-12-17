@@ -39,35 +39,18 @@ class _InstallationSetupScreenState extends State<InstallationSetupScreen> {
     setState(() => _busy = true);
     try {
       final auth = AuthRepository();
-      if (await auth.hasAnyUser()) throw StateError('النظام مهيأ مسبقاً ويوجد حساب مدير.');
-      await auth.createInitialManager(
-        username:_username.text, displayName:_displayName.text, password:_password.text,
+      await auth.initializeInstallation(
+        username: _username.text,
+        displayName: _displayName.text,
+        password: _password.text,
+        networkSettings: {
+          'network_name': _networkName.text.trim(),
+          'owner_name': _ownerName.text.trim(),
+          'country': _country.text.trim(),
+          'city': _city.text.trim(),
+          'currency': _currency.text.trim().toUpperCase(),
+        },
       );
-      final db = await AppDatabase.instance.database;
-      final now = DateTime.now().toUtc().toIso8601String();
-      final values = <String,String>{
-        'network_name':_networkName.text.trim(),
-        'owner_name':_ownerName.text.trim(),
-        'country':_country.text.trim(),
-        'city':_city.text.trim(),
-        'currency':_currency.text.trim().toUpperCase(),
-      };
-      await db.transaction((txn) async {
-        final batch = txn.batch();
-        for (final entry in values.entries) {
-          batch.insert('network_settings', {
-            'setting_key':entry.key, 'setting_value':entry.value, 'updated_at':now,
-          });
-        }
-        await batch.commit(noResult:true);
-        await txn.insert('audit_log', {
-          'action_key':'installation.initialized',
-          'target_type':'installation',
-          'target_id':'local',
-          'details_json':'{"source":"first_run_setup"}',
-          'occurred_at':now,
-        });
-      });
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content:Text('تم إنشاء حساب مدير النظام وحفظ بيانات الشبكة على هذا الجهاز.')),
