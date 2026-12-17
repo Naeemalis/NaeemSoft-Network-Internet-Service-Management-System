@@ -32,9 +32,6 @@ class _VoucherInventoryScreenState extends State<VoucherInventoryScreen> {
   String _statusLabel(Object? status) => switch (status) {
     'assigned' => 'في مخزون الموزع',
     'sold' => 'مباع',
-    'active' => 'مفعّل',
-    'expired' => 'منتهي',
-    'suspended' => 'موقوف',
     _ => status?.toString() ?? 'غير معروف',
   };
 
@@ -103,9 +100,6 @@ class _VoucherInventoryScreenState extends State<VoucherInventoryScreen> {
               DropdownMenuItem<String?>(value: null, child: Text('كل الكروت')),
               DropdownMenuItem<String?>(value: 'assigned', child: Text('في المخزون')),
               DropdownMenuItem<String?>(value: 'sold', child: Text('مباع')),
-              DropdownMenuItem<String?>(value: 'active', child: Text('مفعّل')),
-              DropdownMenuItem<String?>(value: 'expired', child: Text('منتهي')),
-              DropdownMenuItem<String?>(value: 'suspended', child: Text('موقوف')),
             ],
             onChanged: (value) => setState(() {
               _filter = value;
