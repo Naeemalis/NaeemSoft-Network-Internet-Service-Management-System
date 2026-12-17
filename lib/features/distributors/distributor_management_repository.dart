@@ -2,6 +2,8 @@ import 'dart:convert';
 
 import 'package:sqflite/sqflite.dart';
 
+import 'voucher_credential_store.dart';
+
 import '../../data/local/app_database.dart';
 import '../auth/auth_repository.dart';
 import '../auth/password_hasher.dart';
@@ -41,11 +43,14 @@ class DistributorManagementRepository {
   DistributorManagementRepository({
     AppDatabase? database,
     PasswordHasher? passwordHasher,
+    VoucherCredentialStore? credentialStore,
   }) : _database = database ?? AppDatabase.instance,
-       _hasher = passwordHasher ?? PasswordHasher();
+       _hasher = passwordHasher ?? PasswordHasher(),
+       _credentialStore = credentialStore ?? VoucherCredentialStore();
 
   final AppDatabase _database;
   final PasswordHasher _hasher;
+  final VoucherCredentialStore _credentialStore;
 
   void _requireManager(AuthenticatedUser actor, String permission) {
     if (actor.roleKey != 'system_manager' || !actor.can(permission)) {
@@ -476,6 +481,30 @@ class DistributorManagementRepository {
         final quantity = item['approved_quantity'] as int? ??
             item['requested_quantity'] as int;
         if (quantity <= 0) throw StateError('كمية التسليم غير صحيحة.');
+        final packageRows = await txn.query('voucher_packages',
+          where: 'id = ?', whereArgs: [item['package_id']], limit: 1);
+        if (packageRows.isEmpty) throw StateError('تعريف الباقة غير موجود.');
+        final package = packageRows.first;
+        final snapshot = <String, Object?>{
+          'package_id': package['id'], 'package_name': package['package_name'],
+          'data_mb': package['data_mb'], 'duration_minutes': package['duration_minutes'],
+          'validity_days': package['validity_days'], 'price_minor': package['price_minor'],
+          'currency_code': package['currency_code'],
+        };
+        for (var index = 0; index < quantity; index++) {
+          final credential = await _credentialStore.createCredential();
+          await txn.insert('vouchers', {
+            'username': credential.username,
+            'encrypted_password': credential.encryptedPassword,
+            'encryption_nonce': credential.nonce,
+            'encryption_mac': credential.mac,
+            'package_id': item['package_id'],
+            'distributor_id': distributorId,
+            'request_id': requestId,
+            'package_snapshot_json': jsonEncode(snapshot),
+            'status': 'assigned', 'created_at': now, 'delivered_at': now,
+          });
+        }
         await txn.insert('distributor_stock_movements', {
           'distributor_id': distributorId,
           'package_id': item['package_id'],
@@ -546,6 +575,19 @@ class DistributorManagementRepository {
         'currency_code': normalizedCurrency, 'note': note?.trim(),
         'sold_at': now,
       });
+      final voucherRows = await txn.query('vouchers',
+        columns: ['id'],
+        where: "distributor_id = ? AND package_id = ? AND status = 'assigned'",
+        whereArgs: [distributorId, packageId], orderBy: 'id ASC', limit: quantity);
+      if (voucherRows.length != quantity) {
+        throw StateError('عدد هويات الكروت لا يطابق رصيد المخزون؛ أوقف البيع وراجع السجلات.');
+      }
+      final soldIds = voucherRows.map((row) => row['id'] as int).toList();
+      final placeholders = List.filled(soldIds.length, '?').join(',');
+      await txn.rawUpdate(
+        "UPDATE vouchers SET status = 'sold', sold_at = ? WHERE id IN ($placeholders)",
+        [now, ...soldIds],
+      );
       await txn.insert('distributor_stock_movements', {
         'distributor_id': distributorId, 'package_id': packageId,
         'movement_type': 'sale', 'quantity': quantity,
