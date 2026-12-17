@@ -193,7 +193,7 @@ class _DistributorPortalScreenState extends State<DistributorPortalScreen> {
                       id: row['package_id'] as int,
                       name: row['package_name'] as String,
                       dataMb: 0, durationMinutes: 0, validityDays: 0,
-                      priceMinor: 0, currencyCode: row['currency_code'] as String);
+                      priceMinor: row['price_minor'] as int, currencyCode: row['currency_code'] as String);
                     _recordSale(package);
                   }),
               ]),
