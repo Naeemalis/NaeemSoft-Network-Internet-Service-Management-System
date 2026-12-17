@@ -776,6 +776,14 @@ class DistributorManagementRepository {
     ''', status == null ? [distributorId] : [distributorId, status]);
   }
 
+  Future<String> getNetworkDisplayName() async {
+    final db = await _database.database;
+    final rows = await db.query('network_settings',
+      columns: ['setting_value'], where: "setting_key = 'network_name'", limit: 1);
+    if (rows.isEmpty) return 'Internet Service';
+    return rows.first['setting_value'] as String;
+  }
+
   /// Decrypts a card password only for its owning distributor or an authorized manager.
   Future<String> revealVoucherPassword(
     AuthenticatedUser actor, int voucherId) async {
