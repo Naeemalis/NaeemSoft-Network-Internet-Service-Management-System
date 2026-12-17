@@ -12,9 +12,10 @@ class AppDatabase {
     final root = await getDatabasesPath();
     _database = await openDatabase(
       p.join(root, 'naeemsoft_network.db'),
-      version: 1,
+      version: 2,
       onConfigure: (db) async => db.execute('PRAGMA foreign_keys = ON'),
       onCreate: _createSchema,
+      onUpgrade: _upgradeSchema,
     );
     return _database!;
   }
@@ -54,6 +55,13 @@ class AppDatabase {
       status TEXT NOT NULL DEFAULT 'unknown', last_seen_at TEXT,
       credential_reference TEXT, created_at TEXT NOT NULL, updated_at TEXT NOT NULL
     )''');
+    await db.execute('''CREATE TABLE user_permissions (
+      user_id INTEGER NOT NULL, permission_key TEXT NOT NULL,
+      is_allowed INTEGER NOT NULL DEFAULT 1,
+      PRIMARY KEY(user_id, permission_key),
+      FOREIGN KEY(user_id) REFERENCES users(id) ON DELETE CASCADE,
+      FOREIGN KEY(permission_key) REFERENCES permissions(permission_key)
+    )''');
     await db.execute('''CREATE TABLE network_settings (\n      setting_key TEXT PRIMARY KEY, setting_value TEXT NOT NULL, updated_at TEXT NOT NULL\n    )''');\n    await db.execute('''CREATE TABLE audit_log (
       id INTEGER PRIMARY KEY AUTOINCREMENT, actor_user_id INTEGER,
       action_key TEXT NOT NULL, target_type TEXT, target_id TEXT,
@@ -86,5 +94,16 @@ class AppDatabase {
       batch.insert('role_permissions', {'role_key':'system_manager','permission_key':entry.key});
     }
     await batch.commit(noResult: true);
+  }
+  Future<void> _upgradeSchema(Database db, int oldVersion, int newVersion) async {
+    if (oldVersion < 2) {
+      await db.execute('''CREATE TABLE user_permissions (
+        user_id INTEGER NOT NULL, permission_key TEXT NOT NULL,
+        is_allowed INTEGER NOT NULL DEFAULT 1,
+        PRIMARY KEY(user_id, permission_key),
+        FOREIGN KEY(user_id) REFERENCES users(id) ON DELETE CASCADE,
+        FOREIGN KEY(permission_key) REFERENCES permissions(permission_key)
+      )''');
+    }
   }
 }
