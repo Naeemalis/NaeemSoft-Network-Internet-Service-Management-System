@@ -39,3 +39,16 @@ The version-1-to-version-3 migration creates the user-permission table and the d
 
 ## Verification status
 The repository contains the implementation and migration, but Flutter analysis, automated tests, and Android build/device verification have not been run. The implementation is local SQLite only; cross-device synchronization and external distributor registration are still pending.
+
+## Distributor stock, sales, and account ledger (schema v4)
+
+- An approved voucher request is not stock. The manager must explicitly deliver it; delivery writes one immutable stock movement per approved package quantity and marks the request `fulfilled` in the same SQLite transaction. A second delivery attempt is rejected.
+- Distributor stock is calculated from movements: delivery/return-in/adjustment-in add units; sale/return-out/adjustment-out subtract units. Sales are rejected when the available package stock is insufficient.
+- Distributors can record their reported retail sales with quantity, unit price, currency, and timestamp. Sales consume stock and are auditable. They are not automatically treated as money collected by the network.
+- The network account is a separate ledger. A debit increases the distributor's amount due; a credit reduces it. The manager records charges, payments, and adjustments with currency and optional references. Balances are calculated separately per currency.
+- The wholesale-versus-commission commercial agreement has not been selected. Therefore the system does not infer a network receivable from a retail sale or from request approval/delivery. Manager-entered financial charges/payments remain explicit until settlement terms and prices are configured.
+- The database upgrade to version 4 creates `distributor_stock_movements`, `distributor_sales`, and `distributor_account_entries`; existing data is retained.
+
+## Current boundary
+
+This is a quantity ledger, not yet a unique credential inventory. Individual voucher usernames/passwords, router provisioning, redemption validation, print batches, returns authorization, and automatic cash collection reconciliation remain unimplemented. No Flutter analysis, tests, migration execution, or Android build has been run.
