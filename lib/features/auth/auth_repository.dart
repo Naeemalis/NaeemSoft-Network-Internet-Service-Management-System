@@ -118,8 +118,11 @@ class AuthRepository {
       encodedSalt:row['password_salt'] as String);
     if (!valid) return null;
     final permissionRows = await db.rawQuery(
-      'SELECT permission_key FROM role_permissions WHERE role_key = ?',
-      [row['role_key']]);
+      '''SELECT permission_key FROM role_permissions WHERE role_key = ?
+         UNION
+         SELECT permission_key FROM user_permissions
+         WHERE user_id = ? AND is_allowed = 1''',
+      [row['role_key'], row['id']]);
     final id = row['id'] as int;
     await db.insert('audit_log', {
       'actor_user_id':id, 'action_key':'auth.login', 'target_type':'user',
