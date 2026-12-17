@@ -54,7 +54,7 @@ class AppDatabase {
       status TEXT NOT NULL DEFAULT 'unknown', last_seen_at TEXT,
       credential_reference TEXT, created_at TEXT NOT NULL, updated_at TEXT NOT NULL
     )''');
-    await db.execute('''CREATE TABLE audit_log (
+    await db.execute('''CREATE TABLE network_settings (\n      setting_key TEXT PRIMARY KEY, setting_value TEXT NOT NULL, updated_at TEXT NOT NULL\n    )''');\n    await db.execute('''CREATE TABLE audit_log (
       id INTEGER PRIMARY KEY AUTOINCREMENT, actor_user_id INTEGER,
       action_key TEXT NOT NULL, target_type TEXT, target_id TEXT,
       details_json TEXT, occurred_at TEXT NOT NULL,
