@@ -34,11 +34,12 @@ The `feature/android-foundation` branch now includes:
 - Customer-session screen shell and vendor-neutral device adapter contract.
 - Password-hashing unit tests and architecture documentation.
 
-This remains an early development foundation, **not a verified Android build**. Router integration, automatic device discovery, Kotlin background services, router/authentication provisioning, voucher printing, first-authentication activation and expiry enforcement, router/authentication provisioning, automatic wholesale/commission settlement, cashbox posting, automatic receivables, and physical-device tests are still pending. Distributor quantity stock, individual voucher identities, reported sales, and manager-entered debit/credit account entries are implemented as local foundations, but they are not yet linked to a cashbox, router redemption events, or customer activation. Android platform/Gradle scaffold has not yet been verified, and no APK is available.
+This remains an early development foundation, **not a verified Android build**. Router integration, automatic device discovery, Kotlin background services, router/authentication provisioning, voucher printing, first-authentication activation and expiry enforcement, automatic wholesale/commission settlement, cashbox posting, automatic receivables, and physical-device tests are still pending. Distributor quantity stock, individual voucher identities, reported sales, and manager-entered debit/credit account entries are implemented as local foundations, but they are not yet linked to a cashbox, router redemption events, or customer activation. Android platform/Gradle scaffold has not yet been verified, and no APK is available.
 
 ## Documentation
 - [User accounts and permissions](docs/architecture/user-accounts-and-permissions.md)
 - [Distributor lifecycle and voucher requests](docs/architecture/distributor-lifecycle.md)
+- [Voucher engine and credential handling](docs/architecture/voucher-engine.md)
 - [Android foundation and implementation sequence](docs/architecture/android-foundation.md)
 - [Network device onboarding and discovery](docs/architecture/network-device-onboarding.md)
 - [Customer session management requirements](docs/requirements/customer-session-management.md)
