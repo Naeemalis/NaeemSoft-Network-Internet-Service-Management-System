@@ -118,7 +118,7 @@ class UserManagementRepository {
         'password_salt': secret.salt,
         'role_key': roleKey,
         'is_active': 1,
-        'must_change_password': 1,
+        'must_change_password': 0,
         'created_at': now,
         'updated_at': now,
       });
