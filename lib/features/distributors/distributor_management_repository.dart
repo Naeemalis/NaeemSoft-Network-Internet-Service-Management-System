@@ -1,0 +1,441 @@
+import 'dart:convert';
+
+import 'package:sqflite/sqflite.dart';
+
+import '../../data/local/app_database.dart';
+import '../auth/auth_repository.dart';
+import '../auth/password_hasher.dart';
+
+class DistributorRecord {
+  const DistributorRecord({
+    required this.id, required this.userId, required this.businessName,
+    required this.contactName, required this.phone, required this.status,
+    required this.username, required this.address,
+  });
+  final int id;
+  final int userId;
+  final String businessName;
+  final String contactName;
+  final String phone;
+  final String status;
+  final String username;
+  final String? address;
+}
+
+class VoucherPackageRecord {
+  const VoucherPackageRecord({
+    required this.id, required this.name, required this.dataMb,
+    required this.durationMinutes, required this.validityDays,
+    required this.priceMinor, required this.currencyCode,
+  });
+  final int id;
+  final String name;
+  final int dataMb;
+  final int durationMinutes;
+  final int validityDays;
+  final int priceMinor;
+  final String currencyCode;
+}
+
+class DistributorManagementRepository {
+  DistributorManagementRepository({
+    AppDatabase? database,
+    PasswordHasher? passwordHasher,
+  }) : _database = database ?? AppDatabase.instance,
+       _hasher = passwordHasher ?? PasswordHasher();
+
+  final AppDatabase _database;
+  final PasswordHasher _hasher;
+
+  void _requireManager(AuthenticatedUser actor, String permission) {
+    if (actor.roleKey != 'system_manager' || !actor.can(permission)) {
+      throw StateError('ليست لديك صلاحية تنفيذ هذه العملية.');
+    }
+  }
+
+  void _requireDistributor(AuthenticatedUser actor) {
+    if (actor.roleKey != 'distributor' ||
+        !actor.can('distributors.requests.create')) {
+      throw StateError('هذا الحساب غير مخول بطلب الكروت.');
+    }
+  }
+
+  Future<int> createDistributor({
+    required AuthenticatedUser actor,
+    required String username,
+    required String password,
+    required String businessName,
+    required String contactName,
+    required String phone,
+    String? address,
+  }) async {
+    _requireManager(actor, 'distributors.manage');
+    final normalizedUsername = username.trim();
+    if (normalizedUsername.length < 3 || password.length < 12 ||
+        businessName.trim().isEmpty || contactName.trim().isEmpty ||
+        phone.trim().isEmpty) {
+      throw ArgumentError('أكمل بيانات الموزع، واسم الدخول (3 أحرف) وكلمة مرور (12 حرفاً).');
+    }
+    final db = await _database.database;
+    final secret = await _hasher.hash(password);
+    final now = DateTime.now().toUtc().toIso8601String();
+    return db.transaction((txn) async {
+      final userId = await txn.insert('users', {
+        'username': normalizedUsername,
+        'display_name': contactName.trim(),
+        'password_hash': secret.hash,
+        'password_salt': secret.salt,
+        'role_key': 'distributor',
+        'is_active': 0,
+        'must_change_password': 0,
+        'created_at': now,
+        'updated_at': now,
+      });
+      await txn.insert('user_permissions', {
+        'user_id': userId,
+        'permission_key': 'distributors.requests.create',
+        'is_allowed': 1,
+      });
+      final distributorId = await txn.insert('distributors', {
+        'user_id': userId,
+        'business_name': businessName.trim(),
+        'contact_name': contactName.trim(),
+        'phone': phone.trim(),
+        'address': address?.trim(),
+        'status': 'pending',
+        'created_at': now,
+        'updated_at': now,
+      });
+      await txn.insert('audit_log', {
+        'actor_user_id': actor.id,
+        'action_key': 'distributors.application_created',
+        'target_type': 'distributor',
+        'target_id': distributorId.toString(),
+        'details_json': jsonEncode({'username': normalizedUsername}),
+        'occurred_at': now,
+      });
+      return distributorId;
+    });
+  }
+
+  Future<List<DistributorRecord>> listDistributors(AuthenticatedUser actor) async {
+    _requireManager(actor, 'distributors.manage');
+    final db = await _database.database;
+    final rows = await db.rawQuery('''
+      SELECT d.*, u.username FROM distributors d
+      JOIN users u ON u.id = d.user_id
+      ORDER BY CASE d.status WHEN 'pending' THEN 0 WHEN 'approved' THEN 1 ELSE 2 END,
+      d.created_at DESC
+    ''');
+    return rows.map((r) => DistributorRecord(
+      id: r['id'] as int,
+      userId: r['user_id'] as int,
+      businessName: r['business_name'] as String,
+      contactName: r['contact_name'] as String,
+      phone: r['phone'] as String,
+      status: r['status'] as String,
+      username: r['username'] as String,
+      address: r['address'] as String?,
+    )).toList();
+  }
+
+  Future<void> reviewDistributor({
+    required AuthenticatedUser actor,
+    required int distributorId,
+    required bool approve,
+    String? note,
+  }) async {
+    _requireManager(actor, 'distributors.review');
+    final db = await _database.database;
+    final now = DateTime.now().toUtc().toIso8601String();
+    await db.transaction((txn) async {
+      final rows = await txn.query('distributors',
+        where: 'id = ?', whereArgs: [distributorId], limit: 1);
+      if (rows.isEmpty) throw StateError('الموزع غير موجود.');
+      final current = rows.first;
+      if (current['status'] != 'pending') {
+        throw StateError('لا يمكن مراجعة هذا الطلب لأنه ليس قيد الانتظار.');
+      }
+      final status = approve ? 'approved' : 'rejected';
+      await txn.update('distributors', {
+        'status': status, 'reviewed_at': now, 'reviewed_by': actor.id,
+        'review_note': note?.trim(), 'updated_at': now,
+      }, where: 'id = ?', whereArgs: [distributorId]);
+      await txn.update('users', {
+        'is_active': approve ? 1 : 0, 'updated_at': now,
+      }, where: 'id = ?', whereArgs: [current['user_id']]);
+      await txn.insert('audit_log', {
+        'actor_user_id': actor.id,
+        'action_key': approve ? 'distributors.approved' : 'distributors.rejected',
+        'target_type': 'distributor',
+        'target_id': distributorId.toString(),
+        'details_json': jsonEncode({'note': note}),
+        'occurred_at': now,
+      });
+    });
+  }
+
+  Future<void> setDistributorSuspended({
+    required AuthenticatedUser actor,
+    required int distributorId,
+    required bool suspended,
+    String? note,
+  }) async {
+    _requireManager(actor, 'distributors.review');
+    final db = await _database.database;
+    final now = DateTime.now().toUtc().toIso8601String();
+    await db.transaction((txn) async {
+      final rows = await txn.query('distributors',
+        where: 'id = ?', whereArgs: [distributorId], limit: 1);
+      if (rows.isEmpty || rows.first['status'] == 'pending' ||
+          rows.first['status'] == 'rejected') {
+        throw StateError('لا يمكن تغيير حالة هذا الموزع.');
+      }
+      await txn.update('distributors', {
+        'status': suspended ? 'suspended' : 'approved',
+        'review_note': note?.trim(), 'updated_at': now,
+      }, where: 'id = ?', whereArgs: [distributorId]);
+      await txn.update('users', {
+        'is_active': suspended ? 0 : 1, 'updated_at': now,
+      }, where: 'id = ?', whereArgs: [rows.first['user_id']]);
+      await txn.insert('audit_log', {
+        'actor_user_id': actor.id,
+        'action_key': suspended ? 'distributors.suspended' : 'distributors.reactivated',
+        'target_type': 'distributor', 'target_id': distributorId.toString(),
+        'details_json': jsonEncode({'note': note}), 'occurred_at': now,
+      });
+    });
+  }
+
+  Future<int> createPackage({
+    required AuthenticatedUser actor,
+    required String name,
+    required int dataMb,
+    required int durationMinutes,
+    required int validityDays,
+    required int priceMinor,
+    required String currencyCode,
+  }) async {
+    _requireManager(actor, 'vouchers.packages.manage');
+    if (name.trim().isEmpty || dataMb <= 0 || durationMinutes <= 0 ||
+        validityDays <= 0 || priceMinor < 0 || currencyCode.trim().isEmpty) {
+      throw ArgumentError('بيانات الباقة غير صحيحة.');
+    }
+    final db = await _database.database;
+    final now = DateTime.now().toUtc().toIso8601String();
+    return db.insert('voucher_packages', {
+      'package_name': name.trim(), 'data_mb': dataMb,
+      'duration_minutes': durationMinutes, 'validity_days': validityDays,
+      'price_minor': priceMinor, 'currency_code': currencyCode.trim().toUpperCase(),
+      'is_active': 1, 'created_at': now, 'updated_at': now,
+    });
+  }
+
+  Future<List<VoucherPackageRecord>> listPackages(AuthenticatedUser actor) async {
+    if (actor.roleKey == 'system_manager') {
+      _requireManager(actor, 'vouchers.packages.manage');
+    } else {
+      _requireDistributor(actor);
+    }
+    final db = await _database.database;
+    final rows = await db.query('voucher_packages',
+      where: actor.roleKey == 'system_manager' ? null : 'is_active = 1',
+      orderBy: 'package_name COLLATE NOCASE');
+    return rows.map((r) => VoucherPackageRecord(
+      id: r['id'] as int, name: r['package_name'] as String,
+      dataMb: r['data_mb'] as int,
+      durationMinutes: r['duration_minutes'] as int,
+      validityDays: r['validity_days'] as int,
+      priceMinor: r['price_minor'] as int,
+      currencyCode: r['currency_code'] as String,
+    )).toList();
+  }
+
+  Future<void> assignPackageLimit({
+    required AuthenticatedUser actor,
+    required int distributorId,
+    required int packageId,
+    required int maxCardsPerRequest,
+    int? dailyCardLimit,
+    int? monthlyCardLimit,
+  }) async {
+    _requireManager(actor, 'distributors.packages.assign');
+    if (maxCardsPerRequest <= 0 ||
+        (dailyCardLimit != null && dailyCardLimit <= 0) ||
+        (monthlyCardLimit != null && monthlyCardLimit <= 0)) {
+      throw ArgumentError('حدود الكروت يجب أن تكون أرقاماً موجبة.');
+    }
+    final db = await _database.database;
+    final distributor = await db.query('distributors',
+      columns: ['status'], where: 'id = ?', whereArgs: [distributorId], limit: 1);
+    if (distributor.isEmpty || distributor.first['status'] != 'approved') {
+      throw StateError('يجب اعتماد الموزع قبل تخصيص الباقات.');
+    }
+    final package = await db.query('voucher_packages',
+      columns: ['id'], where: 'id = ? AND is_active = 1',
+      whereArgs: [packageId], limit: 1);
+    if (package.isEmpty) throw StateError('الباقة غير موجودة أو غير مفعلة.');
+    await db.insert('distributor_package_limits', {
+      'distributor_id': distributorId, 'package_id': packageId,
+      'max_cards_per_request': maxCardsPerRequest,
+      'daily_card_limit': dailyCardLimit,
+      'monthly_card_limit': monthlyCardLimit, 'is_active': 1,
+    }, conflictAlgorithm: ConflictAlgorithm.replace);
+    await db.insert('audit_log', {
+      'actor_user_id': actor.id, 'action_key': 'distributors.package_limit_assigned',
+      'target_type': 'distributor', 'target_id': distributorId.toString(),
+      'details_json': jsonEncode({
+        'package_id': packageId, 'max_per_request': maxCardsPerRequest,
+        'daily_limit': dailyCardLimit, 'monthly_limit': monthlyCardLimit,
+      }),
+      'occurred_at': DateTime.now().toUtc().toIso8601String(),
+    });
+  }
+
+  Future<int> submitVoucherRequest({
+    required AuthenticatedUser actor,
+    required Map<int, int> quantitiesByPackage,
+    String? note,
+  }) async {
+    _requireDistributor(actor);
+    if (quantitiesByPackage.isEmpty ||
+        quantitiesByPackage.values.any((quantity) => quantity <= 0)) {
+      throw ArgumentError('أدخل كمية صحيحة لباقة واحدة على الأقل.');
+    }
+    final db = await _database.database;
+    final now = DateTime.now().toUtc();
+    final stamp = now.toIso8601String();
+    return db.transaction((txn) async {
+      final profiles = await txn.query('distributors',
+        where: 'user_id = ? AND status = ?', whereArgs: [actor.id, 'approved'], limit: 1);
+      if (profiles.isEmpty) throw StateError('حساب الموزع غير معتمد أو موقوف.');
+      final distributorId = profiles.first['id'] as int;
+      for (final entry in quantitiesByPackage.entries) {
+        final limits = await txn.query('distributor_package_limits',
+          where: 'distributor_id = ? AND package_id = ? AND is_active = 1',
+          whereArgs: [distributorId, entry.key], limit: 1);
+        if (limits.isEmpty) throw StateError('إحدى الباقات غير مخصصة لهذا الموزع.');
+        final limit = limits.first;
+        if (entry.value > (limit['max_cards_per_request'] as int)) {
+          throw StateError('الكمية المطلوبة تتجاوز حد الطلب لإحدى الباقات.');
+        }
+        final daily = limit['daily_card_limit'] as int?;
+        final monthly = limit['monthly_card_limit'] as int?;
+        final dayStart = DateTime.utc(now.year, now.month, now.day).toIso8601String();
+        final monthStart = DateTime.utc(now.year, now.month, 1).toIso8601String();
+        final used = await txn.rawQuery('''
+          SELECT COALESCE(SUM(i.requested_quantity), 0) AS total
+          FROM voucher_request_items i JOIN voucher_requests r ON r.id = i.request_id
+          WHERE r.distributor_id = ? AND i.package_id = ?
+            AND r.status IN ('pending','approved','fulfilled') AND r.requested_at >= ?
+        ''', [distributorId, entry.key, dayStart]);
+        final dailyUsed = (used.first['total'] as int?) ?? 0;
+        if (daily != null && dailyUsed + entry.value > daily) {
+          throw StateError('الطلب يتجاوز الحد اليومي لهذه الباقة.');
+        }
+        final monthlyUsed = await txn.rawQuery('''
+          SELECT COALESCE(SUM(i.requested_quantity), 0) AS total
+          FROM voucher_request_items i JOIN voucher_requests r ON r.id = i.request_id
+          WHERE r.distributor_id = ? AND i.package_id = ?
+            AND r.status IN ('pending','approved','fulfilled') AND r.requested_at >= ?
+        ''', [distributorId, entry.key, monthStart]);
+        final monthCount = (monthlyUsed.first['total'] as int?) ?? 0;
+        if (monthly != null && monthCount + entry.value > monthly) {
+          throw StateError('الطلب يتجاوز الحد الشهري لهذه الباقة.');
+        }
+      }
+      final requestNumber = 'VR-' + now.microsecondsSinceEpoch.toString();
+      final requestId = await txn.insert('voucher_requests', {
+        'request_number': requestNumber, 'distributor_id': distributorId,
+        'status': 'pending', 'request_note': note?.trim(),
+        'requested_at': stamp,
+      });
+      final batch = txn.batch();
+      for (final entry in quantitiesByPackage.entries) {
+        batch.insert('voucher_request_items', {
+          'request_id': requestId, 'package_id': entry.key,
+          'requested_quantity': entry.value,
+        });
+      }
+      await batch.commit(noResult: true);
+      await txn.insert('audit_log', {
+        'actor_user_id': actor.id, 'action_key': 'vouchers.request_submitted',
+        'target_type': 'voucher_request', 'target_id': requestId.toString(),
+        'details_json': jsonEncode({'request_number': requestNumber,
+          'items': quantitiesByPackage.map((k, v) => MapEntry(k.toString(), v))}),
+        'occurred_at': stamp,
+      });
+      return requestId;
+    });
+  }
+
+  Future<void> reviewVoucherRequest({
+    required AuthenticatedUser actor,
+    required int requestId,
+    required bool approve,
+    Map<int, int>? approvedQuantities,
+    String? note,
+  }) async {
+    _requireManager(actor, 'distributors.requests.review');
+    final db = await _database.database;
+    final now = DateTime.now().toUtc().toIso8601String();
+    await db.transaction((txn) async {
+      final requests = await txn.query('voucher_requests',
+        where: 'id = ?', whereArgs: [requestId], limit: 1);
+      if (requests.isEmpty || requests.first['status'] != 'pending') {
+        throw StateError('الطلب غير موجود أو تمت مراجعته سابقاً.');
+      }
+      final items = await txn.query('voucher_request_items',
+        where: 'request_id = ?', whereArgs: [requestId]);
+      if (approve) {
+        for (final item in items) {
+          final packageId = item['package_id'] as int;
+          final requested = item['requested_quantity'] as int;
+          final approved = approvedQuantities?[packageId] ?? requested;
+          if (approved <= 0 || approved > requested) {
+            throw ArgumentError('الكمية المعتمدة يجب أن تكون بين 1 والكمية المطلوبة.');
+          }
+          final limits = await txn.query('distributor_package_limits',
+            where: 'distributor_id = ? AND package_id = ? AND is_active = 1',
+            whereArgs: [requests.first['distributor_id'], packageId], limit: 1);
+          if (limits.isEmpty || approved > (limits.first['max_cards_per_request'] as int)) {
+            throw StateError('الكمية المعتمدة تتجاوز صلاحية الموزع.');
+          }
+          await txn.update('voucher_request_items', {'approved_quantity': approved},
+            where: 'id = ?', whereArgs: [item['id']]);
+        }
+      }
+      await txn.update('voucher_requests', {
+        'status': approve ? 'approved' : 'rejected',
+        'review_note': note?.trim(), 'reviewed_at': now, 'reviewed_by': actor.id,
+      }, where: 'id = ?', whereArgs: [requestId]);
+      await txn.insert('audit_log', {
+        'actor_user_id': actor.id,
+        'action_key': approve ? 'vouchers.request_approved' : 'vouchers.request_rejected',
+        'target_type': 'voucher_request', 'target_id': requestId.toString(),
+        'details_json': jsonEncode({'note': note, 'approved_quantities': approvedQuantities}),
+        'occurred_at': now,
+      });
+    });
+  }
+
+  Future<List<Map<String, Object?>>> listVoucherRequests(AuthenticatedUser actor) async {
+    final db = await _database.database;
+    if (actor.roleKey == 'system_manager') {
+      _requireManager(actor, 'distributors.requests.review');
+      return db.rawQuery('''
+        SELECT r.*, d.business_name, u.username,
+          (SELECT COALESCE(SUM(requested_quantity),0) FROM voucher_request_items WHERE request_id=r.id) AS requested_total
+        FROM voucher_requests r JOIN distributors d ON d.id=r.distributor_id
+        JOIN users u ON u.id=d.user_id ORDER BY r.requested_at DESC
+      ''');
+    }
+    _requireDistributor(actor);
+    return db.rawQuery('''
+      SELECT r.*, d.business_name,
+        (SELECT COALESCE(SUM(requested_quantity),0) FROM voucher_request_items WHERE request_id=r.id) AS requested_total
+      FROM voucher_requests r JOIN distributors d ON d.id=r.distributor_id
+      WHERE d.user_id = ? ORDER BY r.requested_at DESC
+    ''', [actor.id]);
+  }
+}
