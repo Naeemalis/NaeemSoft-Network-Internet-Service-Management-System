@@ -1,0 +1,30 @@
+name: Flutter Android validation
+
+on:
+  push:
+    branches:
+      - feature/android-foundation
+  pull_request:
+    branches:
+      - main
+      - feature/android-foundation
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - name: Install dependencies
+        run: flutter pub get
+      - name: Analyze
+        run: flutter analyze --no-pub
+      - name: Unit tests
+        run: flutter test --no-pub
+      - name: Build debug APK
+        run: flutter build apk --debug --no-pub
