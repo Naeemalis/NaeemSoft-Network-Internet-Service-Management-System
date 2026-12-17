@@ -13,6 +13,9 @@ class _DistributorPortalScreenState extends State<DistributorPortalScreen> {
   final _repo = DistributorManagementRepository();
   late Future<List<VoucherPackageRecord>> _packages;
   late Future<List<Map<String, Object?>>> _requests;
+  late Future<List<Map<String, Object?>>> _stock;
+  late Future<List<Map<String, Object?>>> _sales;
+  late Future<List<Map<String, Object?>>> _account;
   final Map<int, TextEditingController> _quantities = {};
   bool _busy = false;
 
@@ -25,6 +28,9 @@ class _DistributorPortalScreenState extends State<DistributorPortalScreen> {
   void _reload() {
     _packages = _repo.listPackages(widget.actor);
     _requests = _repo.listVoucherRequests(widget.actor);
+    _stock = _repo.listDistributorStock(widget.actor);
+    _sales = _repo.listDistributorSales(widget.actor);
+    _account = _repo.listDistributorAccount(widget.actor);
   }
 
   @override
@@ -120,6 +126,58 @@ class _DistributorPortalScreenState extends State<DistributorPortalScreen> {
                 trailing: const Icon(Icons.receipt_long),
               ),
             )).toList());
+          },
+        ),
+        const Divider(height: 32),
+        Text('مخزون الكروت لديك', style: Theme.of(context).textTheme.titleLarge),
+        const SizedBox(height: 8),
+        FutureBuilder<List<Map<String, Object?>>>(
+          future: _stock,
+          builder: (context, snapshot) {
+            if (snapshot.connectionState == ConnectionState.waiting)
+              return const LinearProgressIndicator();
+            if (snapshot.hasError) return Text(snapshot.error.toString());
+            final rows = snapshot.data ?? [];
+            if (rows.isEmpty) return const Text('لا يوجد مخزون مستلم حتى الآن.');
+            return Column(children: rows.map((row) => Card(child: ListTile(
+              title: Text(row['package_name'] as String),
+              trailing: Text('${row['stock_balance']} كرت'),
+            ))).toList());
+          },
+        ),
+        const Divider(height: 32),
+        Text('مبيعاتك المسجلة', style: Theme.of(context).textTheme.titleLarge),
+        const SizedBox(height: 8),
+        FutureBuilder<List<Map<String, Object?>>>(
+          future: _sales,
+          builder: (context, snapshot) {
+            if (snapshot.connectionState == ConnectionState.waiting)
+              return const LinearProgressIndicator();
+            if (snapshot.hasError) return Text(snapshot.error.toString());
+            final rows = snapshot.data ?? [];
+            if (rows.isEmpty) return const Text('لم تسجل مبيعات بعد.');
+            return Column(children: rows.map((row) => Card(child: ListTile(
+              title: Text(row['package_name'] as String),
+              subtitle: Text('الكمية: ${row['quantity']} · الإجمالي: ${row['total_minor']} ${row['currency_code']}'),
+              trailing: const Icon(Icons.point_of_sale),
+            ))).toList());
+          },
+        ),
+        const Divider(height: 32),
+        Text('حسابك لدى الشبكة', style: Theme.of(context).textTheme.titleLarge),
+        const SizedBox(height: 8),
+        FutureBuilder<List<Map<String, Object?>>>(
+          future: _account,
+          builder: (context, snapshot) {
+            if (snapshot.connectionState == ConnectionState.waiting)
+              return const LinearProgressIndicator();
+            if (snapshot.hasError) return Text(snapshot.error.toString());
+            final rows = snapshot.data ?? [];
+            if (rows.isEmpty) return const Text('لا توجد تسويات مالية مسجلة.');
+            return Column(children: rows.map((row) => Card(child: ListTile(
+              title: Text('الرصيد المستحق: ${row['balance_minor'] ?? 0} ${row['currency_code'] ?? '—'}'),
+              leading: const Icon(Icons.account_balance_wallet_outlined),
+            ))).toList());
           },
         ),
       ]),
