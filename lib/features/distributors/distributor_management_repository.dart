@@ -618,6 +618,8 @@ class DistributorManagementRepository {
         return db.rawQuery('''
           SELECT d.id AS distributor_id, d.business_name, p.id AS package_id,
             p.package_name, p.currency_code, p.price_minor,
+            COALESCE(SUM(CASE WHEN m.movement_type='delivery' THEN m.quantity ELSE 0 END),0) AS received_quantity,
+            COALESCE(SUM(CASE WHEN m.movement_type='sale' THEN m.quantity ELSE 0 END),0) AS sold_quantity,
             COALESCE(SUM(CASE
               WHEN m.movement_type IN ('delivery','return_in','adjustment_in') THEN m.quantity
               WHEN m.movement_type IN ('sale','return_out','adjustment_out') THEN -m.quantity
@@ -642,6 +644,8 @@ class DistributorManagementRepository {
     return db.rawQuery('''
       SELECT d.id AS distributor_id, d.business_name, p.id AS package_id,
         p.package_name, p.currency_code, p.price_minor,
+        COALESCE(SUM(CASE WHEN m.movement_type='delivery' THEN m.quantity ELSE 0 END),0) AS received_quantity,
+        COALESCE(SUM(CASE WHEN m.movement_type='sale' THEN m.quantity ELSE 0 END),0) AS sold_quantity,
         COALESCE(SUM(CASE
           WHEN m.movement_type IN ('delivery','return_in','adjustment_in') THEN m.quantity
           WHEN m.movement_type IN ('sale','return_out','adjustment_out') THEN -m.quantity
@@ -662,6 +666,8 @@ class DistributorManagementRepository {
       if (distributorId == null) {
         return db.rawQuery('''
           SELECT d.id AS distributor_id, d.business_name, e.currency_code,
+            COALESCE(SUM(CASE WHEN e.entry_type='charge' THEN e.amount_minor ELSE 0 END),0) AS charges_minor,
+            COALESCE(SUM(CASE WHEN e.entry_type='payment' THEN e.amount_minor ELSE 0 END),0) AS payments_minor,
             COALESCE(SUM(CASE WHEN e.direction='debit' THEN e.amount_minor
               WHEN e.direction='credit' THEN -e.amount_minor ELSE 0 END),0) AS balance_minor
           FROM distributors d LEFT JOIN distributor_account_entries e ON e.distributor_id=d.id
@@ -681,6 +687,8 @@ class DistributorManagementRepository {
     }
     return db.rawQuery('''
       SELECT d.id AS distributor_id, d.business_name, e.currency_code,
+        COALESCE(SUM(CASE WHEN e.entry_type='charge' THEN e.amount_minor ELSE 0 END),0) AS charges_minor,
+        COALESCE(SUM(CASE WHEN e.entry_type='payment' THEN e.amount_minor ELSE 0 END),0) AS payments_minor,
         COALESCE(SUM(CASE WHEN e.direction='debit' THEN e.amount_minor
           WHEN e.direction='credit' THEN -e.amount_minor ELSE 0 END),0) AS balance_minor
       FROM distributors d LEFT JOIN distributor_account_entries e ON e.distributor_id=d.id
