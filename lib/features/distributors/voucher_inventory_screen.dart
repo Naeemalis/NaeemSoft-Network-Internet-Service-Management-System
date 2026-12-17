@@ -90,9 +90,20 @@ class _VoucherInventoryScreenState extends State<VoucherInventoryScreen> {
     }
   }
 
-  String _printable(Object? value) {
-    final text = value?.toString() ?? '';
-    return text.replaceAll(RegExp(r'[^\x20-\x7E]'), '?');
+  Future<pw.Font> _loadArabicFont() async {
+    const candidates = [
+      '/system/fonts/NotoNaskhArabicUI-Regular.ttf',
+      '/system/fonts/NotoNaskhArabic-Regular.ttf',
+      '/system/fonts/NotoSansArabicUI-Regular.ttf',
+    ];
+    for (final path in candidates) {
+      final file = File(path);
+      if (await file.exists()) {
+        return pw.Font.ttf(await file.readAsBytes());
+      }
+    }
+    throw StateError(
+      'لم نعثر على خط عربي في نظام Android؛ تعذرت طباعة أسماء الشبكة والباقات العربية بشكل صحيح.');
   }
 
   Future<void> _printSelected(List<Map<String, Object?>> visibleCards) async {
