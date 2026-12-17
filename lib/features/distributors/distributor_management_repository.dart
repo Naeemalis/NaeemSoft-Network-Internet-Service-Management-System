@@ -238,9 +238,16 @@ class DistributorManagementRepository {
       _requireDistributor(actor);
     }
     final db = await _database.database;
-    final rows = await db.query('voucher_packages',
-      where: actor.roleKey == 'system_manager' ? null : 'is_active = 1',
-      orderBy: 'package_name COLLATE NOCASE');
+    final rows = actor.roleKey == 'system_manager'
+        ? await db.query('voucher_packages', orderBy: 'package_name COLLATE NOCASE')
+        : await db.rawQuery('''
+            SELECT p.* FROM voucher_packages p
+            JOIN distributor_package_limits l ON l.package_id = p.id
+            JOIN distributors d ON d.id = l.distributor_id
+            WHERE d.user_id = ? AND d.status = 'approved'
+              AND p.is_active = 1 AND l.is_active = 1
+            ORDER BY p.package_name COLLATE NOCASE
+          ''', [actor.id]);
     return rows.map((r) => VoucherPackageRecord(
       id: r['id'] as int, name: r['package_name'] as String,
       dataMb: r['data_mb'] as int,
