@@ -22,13 +22,18 @@ The `feature/android-foundation` branch now includes:
 - Permission-aware management home and logout audit.
 - User administration for network operators and distributors, including per-user permission assignment and account activation/deactivation.
 - SQLite schema version 2 migration for per-user permission grants, with audit events for account administration.
+- Distributor onboarding with manager approval/rejection and suspension/reactivation.
+- Voucher package definitions and per-distributor package entitlements with per-request, daily, and monthly quantity limits.
+- Distributor portal for submitting voucher requests, plus manager review/approval/rejection and audit events.
+- SQLite schema version 3 migration for distributor profiles, package entitlements, and voucher request records.
 - Customer-session screen shell and vendor-neutral device adapter contract.
 - Password-hashing unit tests and architecture documentation.
 
-This remains an early development foundation, **not a verified Android build**. Router integration, automatic device discovery, Android Keystore credential storage, Kotlin background services, voucher enforcement, and physical-device tests are still pending. Android platform/Gradle scaffold has not yet been verified, and no APK is available.
+This remains an early development foundation, **not a verified Android build**. Router integration, automatic device discovery, Android Keystore credential storage, Kotlin background services, actual voucher credential generation/provisioning/printing, distributor stock and settlement accounting, and physical-device tests are still pending. Android platform/Gradle scaffold has not yet been verified, and no APK is available.
 
 ## Documentation
 - [User accounts and permissions](docs/architecture/user-accounts-and-permissions.md)
+- [Distributor lifecycle and voucher requests](docs/architecture/distributor-lifecycle.md)
 - [Android foundation and implementation sequence](docs/architecture/android-foundation.md)
 - [Network device onboarding and discovery](docs/architecture/network-device-onboarding.md)
 - [Customer session management requirements](docs/requirements/customer-session-management.md)
