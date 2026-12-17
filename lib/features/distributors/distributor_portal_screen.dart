@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../auth/auth_repository.dart';
 import 'distributor_management_repository.dart';
+import 'voucher_inventory_screen.dart';
 
 class DistributorPortalScreen extends StatefulWidget {
   const DistributorPortalScreen({super.key, required this.actor});
@@ -115,7 +116,7 @@ class _DistributorPortalScreenState extends State<DistributorPortalScreen> {
   Widget build(BuildContext context) => Directionality(
     textDirection: TextDirection.rtl,
     child: Scaffold(
-      appBar: AppBar(title: const Text('بوابة موزع الكروت')),
+      appBar: AppBar(title: const Text('بوابة موزع الكروت'), actions: [IconButton(tooltip: 'كروت الإنترنت', icon: const Icon(Icons.confirmation_number_outlined), onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => VoucherInventoryScreen(actor: widget.actor))))]),
       body: ListView(padding: const EdgeInsets.all(16), children: [
         Text('الباقات المخصصة لحسابك', style: Theme.of(context).textTheme.titleLarge),
         const SizedBox(height: 8),
