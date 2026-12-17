@@ -2,8 +2,6 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
-import 'package:sqflite/sqflite.dart';
-
 import '../../data/local/app_database.dart';
 import '../auth/auth_repository.dart';
 
@@ -92,11 +90,11 @@ class _RouterProfilesScreenState extends State<RouterProfilesScreen> {
                     onChanged: (v) => setDialogState(() => protocol = v ?? 'https')),
                   DropdownButtonFormField<String>(
                     value: authMethod,
-                    decoration: const InputDecoration(labelText: 'نوع المصادقة'),
+                    decoration: const InputDecoration(labelText: 'طريقة مصادقة العملاء'),
                     items: const [
                       DropdownMenuItem(value: 'hotspot', child: Text('Hotspot')),
                       DropdownMenuItem(value: 'pppoe', child: Text('PPPoE')),
-                      DropdownMenuItem(value: 'api', child: Text('إدارة الجهاز API')),
+                      DropdownMenuItem(value: 'both', child: Text('Hotspot و PPPoE معاً')),
                     ],
                     onChanged: (v) => setDialogState(() => authMethod = v ?? 'api')),
                   TextFormField(controller: username,
