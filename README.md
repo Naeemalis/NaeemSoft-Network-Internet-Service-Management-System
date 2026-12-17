@@ -20,12 +20,15 @@ The `feature/android-foundation` branch now includes:
 - PBKDF2-HMAC-SHA256 password hashing with per-password salt.
 - Login connected to local account verification and permission loading.
 - Permission-aware management home and logout audit.
+- User administration for network operators and distributors, including per-user permission assignment and account activation/deactivation.
+- SQLite schema version 2 migration for per-user permission grants, with audit events for account administration.
 - Customer-session screen shell and vendor-neutral device adapter contract.
 - Password-hashing unit tests and architecture documentation.
 
-This remains an early development foundation, **not a verified Android build**. Router integration, automatic device discovery, role/user administration, Android Keystore credential storage, Kotlin background services, voucher enforcement, and physical-device tests are still pending. Android platform/Gradle scaffold has not yet been verified, and no APK is available.
+This remains an early development foundation, **not a verified Android build**. Router integration, automatic device discovery, Android Keystore credential storage, Kotlin background services, voucher enforcement, and physical-device tests are still pending. Android platform/Gradle scaffold has not yet been verified, and no APK is available.
 
 ## Documentation
+- [User accounts and permissions](docs/architecture/user-accounts-and-permissions.md)
 - [Android foundation and implementation sequence](docs/architecture/android-foundation.md)
 - [Network device onboarding and discovery](docs/architecture/network-device-onboarding.md)
 - [Customer session management requirements](docs/requirements/customer-session-management.md)
