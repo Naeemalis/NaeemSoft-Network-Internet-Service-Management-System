@@ -39,6 +39,50 @@ class _DistributorPortalScreenState extends State<DistributorPortalScreen> {
     super.dispose();
   }
 
+
+  Future<void> _recordSale(VoucherPackageRecord package) async {
+    final quantity = TextEditingController();
+    final unitPrice = TextEditingController(text: package.priceMinor.toString());
+    final note = TextEditingController();
+    final confirmed = await showDialog<bool>(context: context, builder: (dialogContext) =>
+      AlertDialog(
+        title: Text('تسجيل بيع: ${package.name}'),
+        content: Column(mainAxisSize: MainAxisSize.min, children: [
+          TextField(controller: quantity, keyboardType: TextInputType.number,
+            decoration: const InputDecoration(labelText: 'الكمية المباعة')),
+          TextField(controller: unitPrice, keyboardType: TextInputType.number,
+            decoration: const InputDecoration(labelText: 'سعر بيع الكرت بأصغر وحدة نقدية')),
+          TextField(controller: note,
+            decoration: const InputDecoration(labelText: 'ملاحظة (اختيارية)')),
+        ]),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('إلغاء')),
+          FilledButton(onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('تسجيل البيع')),
+        ],
+      ));
+    if (confirmed == true) {
+      try {
+        final qty = int.tryParse(quantity.text.trim());
+        final price = int.tryParse(unitPrice.text.trim());
+        if (qty == null || qty <= 0 || price == null || price < 0) {
+          throw ArgumentError('أدخل كمية وسعرًا صحيحين.');
+        }
+        await _repo.recordDistributorSale(actor: widget.actor,
+          packageId: package.id, quantity: qty, unitPriceMinor: price,
+          currencyCode: package.currencyCode, note: note.text);
+        if (mounted) setState(_reload);
+      } catch (e) {
+        if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(e.toString())));
+      }
+    }
+    quantity.dispose();
+    unitPrice.dispose();
+    note.dispose();
+  }
+
   Future<void> _submit() async {
     final quantities = <int, int>{};
     for (final entry in _quantities.entries) {
@@ -141,7 +185,18 @@ class _DistributorPortalScreenState extends State<DistributorPortalScreen> {
             if (rows.isEmpty) return const Text('لا يوجد مخزون مستلم حتى الآن.');
             return Column(children: rows.map((row) => Card(child: ListTile(
               title: Text(row['package_name'] as String),
-              trailing: Text('${row['stock_balance']} كرت'),
+              trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+                Text('${row['stock_balance']} كرت'),
+                IconButton(tooltip: 'تسجيل بيع', icon: const Icon(Icons.point_of_sale),
+                  onPressed: () {
+                    final package = VoucherPackageRecord(
+                      id: row['package_id'] as int,
+                      name: row['package_name'] as String,
+                      dataMb: 0, durationMinutes: 0, validityDays: 0,
+                      priceMinor: 0, currencyCode: row['currency_code'] as String);
+                    _recordSale(package);
+                  }),
+              ]),
             ))).toList());
           },
         ),
