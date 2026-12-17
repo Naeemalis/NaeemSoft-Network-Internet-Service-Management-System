@@ -4,6 +4,7 @@ import '../auth/login_screen.dart';
 import '../customers/customer_sessions_screen.dart';
 import '../../data/local/app_database.dart';
 import '../users/user_management_screen.dart';
+import '../distributors/distributor_management_screen.dart';
 
 class ManagementHomeScreen extends StatelessWidget {
   const ManagementHomeScreen({super.key,required this.user});
@@ -63,6 +64,16 @@ class ManagementHomeScreen extends StatelessWidget {
               leading:Icon(Icons.radar),
               title:Text('اكتشاف أجهزة الشبكة'),
               subtitle:Text('ستتاح عملية الاكتشاف بعد تنفيذ موصلات الأجهزة'),
+            )),
+          if (isManager && user.can('distributors.manage'))
+            Card(child:ListTile(
+              leading:const Icon(Icons.storefront_outlined),
+              title:const Text('إدارة الموزعين والكروت'),
+              subtitle:const Text('اعتماد الموزعين ومراجعة طلبات الكروت'),
+              trailing:const Icon(Icons.chevron_left),
+              onTap:() => Navigator.of(context).push(
+                MaterialPageRoute(builder:(_) => DistributorManagementScreen(actor:user)),
+              ),
             )),
           if (isManager && user.can('users.manage'))
             Card(child:ListTile(
