@@ -17,7 +17,7 @@ class VoucherInventoryScreen extends StatefulWidget {
 class _VoucherInventoryScreenState extends State<VoucherInventoryScreen> {
   final _repository = DistributorManagementRepository();
   late Future<List<Map<String, Object?>>> _cards;
-  String? _filter;
+  String _filter = 'all';
 
   @override
   void initState() {
@@ -26,7 +26,8 @@ class _VoucherInventoryScreenState extends State<VoucherInventoryScreen> {
   }
 
   void _reload() {
-    _cards = _repository.listVoucherCredentials(widget.actor, status: _filter);
+    _cards = _repository.listVoucherCredentials(
+      widget.actor, status: _filter == 'all' ? null : _filter);
   }
 
   String _statusLabel(Object? status) => switch (status) {
@@ -91,15 +92,15 @@ class _VoucherInventoryScreenState extends State<VoucherInventoryScreen> {
       body: Column(children: [
         Padding(
           padding: const EdgeInsets.all(12),
-          child: DropdownButtonFormField<String?>(
+          child: DropdownButtonFormField<String>(
             value: _filter,
             decoration: const InputDecoration(
               labelText: 'تصفية حسب حالة الكرت',
               border: OutlineInputBorder()),
             items: const [
-              DropdownMenuItem<String?>(value: null, child: Text('كل الكروت')),
-              DropdownMenuItem<String?>(value: 'assigned', child: Text('في المخزون')),
-              DropdownMenuItem<String?>(value: 'sold', child: Text('مباع')),
+              DropdownMenuItem<String>(value: 'all', child: Text('كل الكروت')),
+              DropdownMenuItem<String>(value: 'assigned', child: Text('في المخزون')),
+              DropdownMenuItem<String>(value: 'sold', child: Text('مباع')),
             ],
             onChanged: (value) => setState(() {
               _filter = value;
