@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -105,7 +106,8 @@ class _VoucherInventoryScreenState extends State<VoucherInventoryScreen> {
     }
     setState(() => _printing = true);
     try {
-      final networkName = _printable(await _repository.getNetworkDisplayName());
+      final networkName = await _repository.getNetworkDisplayName();
+      final arabicFont = await _loadArabicFont();
       final printCards = <Map<String, String>>[];
       for (final card in selected) {
         final snapshot = jsonDecode(card['package_snapshot_json'] as String)
@@ -114,13 +116,13 @@ class _VoucherInventoryScreenState extends State<VoucherInventoryScreen> {
           widget.actor, card['id'] as int);
         printCards.add({
           'network': networkName,
-          'package': _printable(snapshot['package_name'] ?? card['package_name']),
-          'username': _printable(card['username']),
-          'password': _printable(password),
-          'data': _printable(snapshot['data_mb']),
-          'duration': _printable(snapshot['duration_minutes']),
-          'validity': _printable(snapshot['validity_days']),
-          'price': '${_printable(snapshot['price_minor'])} ${_printable(snapshot['currency_code'])}',
+          'package': (snapshot['package_name'] ?? card['package_name']).toString(),
+          'username': card['username'].toString(),
+          'password': password,
+          'data': snapshot['data_mb'].toString(),
+          'duration': snapshot['duration_minutes'].toString(),
+          'validity': snapshot['validity_days'].toString(),
+          'price': '${snapshot['price_minor']} ${snapshot['currency_code']}',
         });
       }
       final document = pw.Document();
@@ -137,9 +139,11 @@ class _VoucherInventoryScreenState extends State<VoucherInventoryScreen> {
           mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
           children: [
             pw.Text(card['network']!, maxLines: 1,
-              style: pw.TextStyle(fontSize: 12, fontWeight: pw.FontWeight.bold)),
+              textDirection: pw.TextDirection.rtl,
+              style: pw.TextStyle(font: arabicFont, fontSize: 12, fontWeight: pw.FontWeight.bold)),
             pw.Text(card['package']!, maxLines: 1,
-              style: pw.TextStyle(fontSize: 10, fontWeight: pw.FontWeight.bold)),
+              textDirection: pw.TextDirection.rtl,
+              style: pw.TextStyle(font: arabicFont, fontSize: 10, fontWeight: pw.FontWeight.bold)),
             pw.Text('USERNAME: ${card['username']}', style: const pw.TextStyle(fontSize: 9)),
             pw.Text('PASSWORD: ${card['password']}', style: const pw.TextStyle(fontSize: 9)),
             pw.Text('DATA: ${card['data']} MB   TIME: ${card['duration']} min',
