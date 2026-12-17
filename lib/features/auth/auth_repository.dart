@@ -47,6 +47,65 @@ class AuthRepository {
     });
   }
 
+
+  /// Atomically creates the first manager and stores the network identity.
+  /// Either all setup records are committed, or none of them are.
+  Future<void> initializeInstallation({
+    required String username,
+    required String displayName,
+    required String password,
+    required Map<String, String> networkSettings,
+  }) async {
+    final normalized = username.trim();
+    if (normalized.length < 3) {
+      throw ArgumentError('اسم المستخدم يجب ألا يقل عن 3 أحرف.');
+    }
+    if (displayName.trim().isEmpty) {
+      throw ArgumentError('اسم المدير مطلوب.');
+    }
+    if (password.length < 12) {
+      throw ArgumentError('كلمة المرور يجب ألا تقل عن 12 أحرف.');
+    }
+    final db = await _appDatabase.database;
+    final secret = await _passwordHasher.hash(password);
+    final now = DateTime.now().toUtc().toIso8601String();
+    await db.transaction((txn) async {
+      final count = Sqflite.firstIntValue(
+        await txn.rawQuery('SELECT COUNT(*) FROM users'),
+      ) ?? 0;
+      if (count > 0) {
+        throw StateError('تم إنشاء حساب مدير النظام مسبقاً.');
+      }
+      await txn.insert('users', {
+        'username': normalized,
+        'display_name': displayName.trim(),
+        'password_hash': secret.hash,
+        'password_salt': secret.salt,
+        'role_key': 'system_manager',
+        'is_active': 1,
+        'must_change_password': 0,
+        'created_at': now,
+        'updated_at': now,
+      });
+      final batch = txn.batch();
+      for (final entry in networkSettings.entries) {
+        batch.insert('network_settings', {
+          'setting_key': entry.key,
+          'setting_value': entry.value,
+          'updated_at': now,
+        });
+      }
+      await batch.commit(noResult: true);
+      await txn.insert('audit_log', {
+        'action_key': 'installation.initialized',
+        'target_type': 'installation',
+        'target_id': 'local',
+        'details_json': '{"source":"first_run_setup"}',
+        'occurred_at': now,
+      });
+    });
+  }
+
   Future<AuthenticatedUser?> signIn({required String username, required String password}) async {
     final db = await _appDatabase.database;
     final rows = await db.query('users',
