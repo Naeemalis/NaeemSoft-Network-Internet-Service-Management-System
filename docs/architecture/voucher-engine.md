@@ -10,8 +10,9 @@
 
 ## Lifecycle boundaries
 - Implemented inventory states: `assigned` and `sold`.
-- Generation, delivery, and reported sale do not activate a card. First successful authentication must activate it through a configured router; router provisioning, redemption callbacks, expiry enforcement, and reconciliation are not implemented.
-- The current distributor sales workflow is quantity-based. Individual credential reveal, card print layouts, and customer assignment remain subsequent work.
+- Generation, delivery, and reported sale do not activate a card. First successful authentication must activate it through a configured router; router provisioning, redemption callbacks, expiry enforcement, consumption counters, and reconciliation are not implemented.
+- The current distributor sales workflow is quantity-based. The manager and approved distributor can now browse their permitted voucher inventory, reveal a password after an explicit action, and copy the login pair to the clipboard. This does not prove that the credential was delivered to a customer.
+- Printable card/PDF layouts and customer-level assignment remain unimplemented.
 - Router integration remains adapter-based; the network manager chooses the vendor and model. Voucher generation does not hard-code a router brand.
 
 ## Security and verification
