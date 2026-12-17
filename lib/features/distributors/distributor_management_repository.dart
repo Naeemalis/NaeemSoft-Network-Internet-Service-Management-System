@@ -392,6 +392,12 @@ class DistributorManagementRepository {
       if (requests.isEmpty || requests.first['status'] != 'pending') {
         throw StateError('الطلب غير موجود أو تمت مراجعته سابقاً.');
       }
+      final distributorRows = await txn.query('distributors',
+        columns: ['status'], where: 'id = ?',
+        whereArgs: [requests.first['distributor_id']], limit: 1);
+      if (approve && (distributorRows.isEmpty || distributorRows.first['status'] != 'approved')) {
+        throw StateError('لا يمكن اعتماد طلب موزع غير معتمد أو موقوف.');
+      }
       final items = await txn.query('voucher_request_items',
         where: 'request_id = ?', whereArgs: [requestId]);
       if (approve) {
@@ -420,7 +426,7 @@ class DistributorManagementRepository {
         'actor_user_id': actor.id,
         'action_key': approve ? 'vouchers.request_approved' : 'vouchers.request_rejected',
         'target_type': 'voucher_request', 'target_id': requestId.toString(),
-        'details_json': jsonEncode({'note': note, 'approved_quantities': approvedQuantities}),
+        'details_json': jsonEncode({'note': note, 'approved_quantities': approvedQuantities?.map((k, v) => MapEntry(k.toString(), v))}),
         'occurred_at': now,
       });
     });
