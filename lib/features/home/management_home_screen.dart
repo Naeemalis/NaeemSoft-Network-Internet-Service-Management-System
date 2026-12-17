@@ -1,0 +1,81 @@
+import 'package:flutter/material.dart';
+import '../auth/auth_repository.dart';
+import '../auth/login_screen.dart';
+import '../customers/customer_sessions_screen.dart';
+import '../../data/local/app_database.dart';
+
+class ManagementHomeScreen extends StatelessWidget {
+  const ManagementHomeScreen({super.key,required this.user});
+  final AuthenticatedUser user;
+
+  Future<void> _logout(BuildContext context) async {
+    await AuthRepository().recordLogout(user);
+    if (!context.mounted) return;
+    Navigator.of(context).pushAndRemoveUntil(
+      MaterialPageRoute(builder:(_) => const LoginScreen()), (_) => false,
+    );
+  }
+
+  Future<String> _networkName() async {
+    final db = await AppDatabase.instance.database;
+    final rows = await db.query('network_settings',
+      columns:['setting_value'],where:'setting_key = ?',whereArgs:['network_name'],limit:1);
+    return rows.isEmpty ? 'شبكة غير مسماة' : rows.first['setting_value'] as String;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final isManager = user.roleKey == 'system_manager';
+    return Directionality(
+      textDirection:TextDirection.rtl,
+      child:Scaffold(
+        appBar:AppBar(
+          title:const Text('NaeemSoft Network'),
+          actions:[IconButton(
+            tooltip:'تسجيل الخروج',
+            onPressed:() => _logout(context),
+            icon:const Icon(Icons.logout),
+          )],
+        ),
+        body:ListView(padding:const EdgeInsets.all(16),children:[
+          FutureBuilder<String>(
+            future:_networkName(),
+            builder:(context,snapshot) => Card(child:ListTile(
+              leading:const Icon(Icons.wifi_tethering,size:32),
+              title:Text(snapshot.data ?? 'جاري تحميل اسم الشبكة...'),
+              subtitle:Text('مرحباً ${user.displayName} · ${isManager ? 'مدير النظام' : user.roleKey}'),
+            )),
+          ),
+          const SizedBox(height:12),
+          if (user.can('network.sessions.view'))
+            Card(child:ListTile(
+              leading:const Icon(Icons.people_alt_outlined),
+              title:const Text('العملاء المتصلون'),
+              subtitle:const Text('مراقبة الجلسات بعد ربط مصدر المصادقة'),
+              trailing:const Icon(Icons.chevron_left),
+              onTap:() => Navigator.of(context).push(
+                MaterialPageRoute(builder:(_) => const CustomerSessionsScreen()),
+              ),
+            )),
+          if (isManager && user.can('network.devices.discover'))
+            const Card(child:ListTile(
+              leading:Icon(Icons.radar),
+              title:Text('اكتشاف أجهزة الشبكة'),
+              subtitle:Text('ستتاح عملية الاكتشاف بعد تنفيذ موصلات الأجهزة'),
+            )),
+          if (isManager && user.can('users.manage'))
+            const Card(child:ListTile(
+              leading:Icon(Icons.admin_panel_settings_outlined),
+              title:Text('إدارة المستخدمين والصلاحيات'),
+              subtitle:Text('واجهة الإدارة قيد التنفيذ'),
+            )),
+          const Card(child:ListTile(
+            leading:Icon(Icons.info_outline),
+            title:Text('حالة الربط'),
+            subtitle:Text('لم يتم ربط راوتر أو خادم مصادقة بعد. لن تُعرض جلسات وهمية.'),
+          )),
+        ]),
+      ),
+    );
+  }
+}
