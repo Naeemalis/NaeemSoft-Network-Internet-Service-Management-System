@@ -12,7 +12,7 @@ class AppDatabase {
     final root = await getDatabasesPath();
     _database = await openDatabase(
       p.join(root, 'naeemsoft_network.db'),
-      version: 2,
+      version: 3,
       onConfigure: (db) async => db.execute('PRAGMA foreign_keys = ON'),
       onCreate: _createSchema,
       onUpgrade: _upgradeSchema,
@@ -62,6 +62,71 @@ class AppDatabase {
       FOREIGN KEY(user_id) REFERENCES users(id) ON DELETE CASCADE,
       FOREIGN KEY(permission_key) REFERENCES permissions(permission_key)
     )''');
+
+    await db.execute('''CREATE TABLE distributors (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      user_id INTEGER NOT NULL UNIQUE,
+      business_name TEXT NOT NULL,
+      contact_name TEXT NOT NULL,
+      phone TEXT NOT NULL,
+      address TEXT,
+      status TEXT NOT NULL DEFAULT 'pending',
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL,
+      reviewed_at TEXT,
+      reviewed_by INTEGER,
+      review_note TEXT,
+      FOREIGN KEY(user_id) REFERENCES users(id),
+      FOREIGN KEY(reviewed_by) REFERENCES users(id)
+    )''');
+    await db.execute('''CREATE TABLE voucher_packages (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      package_name TEXT NOT NULL,
+      data_mb INTEGER NOT NULL,
+      duration_minutes INTEGER NOT NULL,
+      validity_days INTEGER NOT NULL,
+      price_minor INTEGER NOT NULL,
+      currency_code TEXT NOT NULL,
+      is_active INTEGER NOT NULL DEFAULT 1,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    )''');
+    await db.execute('''CREATE TABLE distributor_package_limits (
+      distributor_id INTEGER NOT NULL,
+      package_id INTEGER NOT NULL,
+      max_cards_per_request INTEGER NOT NULL,
+      daily_card_limit INTEGER,
+      monthly_card_limit INTEGER,
+      is_active INTEGER NOT NULL DEFAULT 1,
+      PRIMARY KEY(distributor_id, package_id),
+      FOREIGN KEY(distributor_id) REFERENCES distributors(id) ON DELETE CASCADE,
+      FOREIGN KEY(package_id) REFERENCES voucher_packages(id)
+    )''');
+    await db.execute('''CREATE TABLE voucher_requests (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      request_number TEXT NOT NULL UNIQUE,
+      distributor_id INTEGER NOT NULL,
+      status TEXT NOT NULL DEFAULT 'pending',
+      request_note TEXT,
+      review_note TEXT,
+      requested_at TEXT NOT NULL,
+      reviewed_at TEXT,
+      reviewed_by INTEGER,
+      FOREIGN KEY(distributor_id) REFERENCES distributors(id),
+      FOREIGN KEY(reviewed_by) REFERENCES users(id)
+    )''');
+    await db.execute('''CREATE TABLE voucher_request_items (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      request_id INTEGER NOT NULL,
+      package_id INTEGER NOT NULL,
+      requested_quantity INTEGER NOT NULL,
+      approved_quantity INTEGER,
+      FOREIGN KEY(request_id) REFERENCES voucher_requests(id) ON DELETE CASCADE,
+      FOREIGN KEY(package_id) REFERENCES voucher_packages(id)
+    )''');
+    await db.execute('CREATE INDEX idx_distributors_status ON distributors(status)');
+    await db.execute('CREATE INDEX idx_voucher_requests_status ON voucher_requests(status)');
+
     await db.execute('''CREATE TABLE network_settings (
       setting_key TEXT PRIMARY KEY, setting_value TEXT NOT NULL, updated_at TEXT NOT NULL
     )''');
@@ -87,6 +152,10 @@ class AppDatabase {
       'vouchers.generate':'طلب أو توليد كروت الإنترنت',
       'vouchers.print':'طباعة كروت الإنترنت',
       'distributors.manage':'إدارة الموزعين',
+      'distributors.review':'اعتماد طلبات الموزعين وإيقافهم',
+      'distributors.packages.assign':'تحديد الباقات وحدود الموزعين',
+      'distributors.requests.review':'مراجعة طلبات الكروت للموزعين',
+      'vouchers.packages.manage':'إدارة تعريفات باقات الكروت',
       'users.manage':'إدارة المستخدمين والصلاحيات',
       'reports.view':'عرض التقارير',
       'settings.manage':'إدارة إعدادات النظام',
@@ -99,6 +168,62 @@ class AppDatabase {
     await batch.commit(noResult: true);
   }
   Future<void> _upgradeSchema(Database db, int oldVersion, int newVersion) async {
+
+    if (oldVersion < 3) {
+      await db.execute('''CREATE TABLE distributors (
+        id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL UNIQUE,
+        business_name TEXT NOT NULL, contact_name TEXT NOT NULL, phone TEXT NOT NULL,
+        address TEXT, status TEXT NOT NULL DEFAULT 'pending', created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL, reviewed_at TEXT, reviewed_by INTEGER, review_note TEXT,
+        FOREIGN KEY(user_id) REFERENCES users(id),
+        FOREIGN KEY(reviewed_by) REFERENCES users(id)
+      )''');
+      await db.execute('''CREATE TABLE voucher_packages (
+        id INTEGER PRIMARY KEY AUTOINCREMENT, package_name TEXT NOT NULL,
+        data_mb INTEGER NOT NULL, duration_minutes INTEGER NOT NULL,
+        validity_days INTEGER NOT NULL, price_minor INTEGER NOT NULL,
+        currency_code TEXT NOT NULL, is_active INTEGER NOT NULL DEFAULT 1,
+        created_at TEXT NOT NULL, updated_at TEXT NOT NULL
+      )''');
+      await db.execute('''CREATE TABLE distributor_package_limits (
+        distributor_id INTEGER NOT NULL, package_id INTEGER NOT NULL,
+        max_cards_per_request INTEGER NOT NULL, daily_card_limit INTEGER,
+        monthly_card_limit INTEGER, is_active INTEGER NOT NULL DEFAULT 1,
+        PRIMARY KEY(distributor_id, package_id),
+        FOREIGN KEY(distributor_id) REFERENCES distributors(id) ON DELETE CASCADE,
+        FOREIGN KEY(package_id) REFERENCES voucher_packages(id)
+      )''');
+      await db.execute('''CREATE TABLE voucher_requests (
+        id INTEGER PRIMARY KEY AUTOINCREMENT, request_number TEXT NOT NULL UNIQUE,
+        distributor_id INTEGER NOT NULL, status TEXT NOT NULL DEFAULT 'pending',
+        request_note TEXT, review_note TEXT, requested_at TEXT NOT NULL,
+        reviewed_at TEXT, reviewed_by INTEGER,
+        FOREIGN KEY(distributor_id) REFERENCES distributors(id),
+        FOREIGN KEY(reviewed_by) REFERENCES users(id)
+      )''');
+      await db.execute('''CREATE TABLE voucher_request_items (
+        id INTEGER PRIMARY KEY AUTOINCREMENT, request_id INTEGER NOT NULL,
+        package_id INTEGER NOT NULL, requested_quantity INTEGER NOT NULL,
+        approved_quantity INTEGER,
+        FOREIGN KEY(request_id) REFERENCES voucher_requests(id) ON DELETE CASCADE,
+        FOREIGN KEY(package_id) REFERENCES voucher_packages(id)
+      )''');
+      await db.execute('CREATE INDEX idx_distributors_status ON distributors(status)');
+      await db.execute('CREATE INDEX idx_voucher_requests_status ON voucher_requests(status)');
+      const additions = <String, String>{
+        'distributors.review':'اعتماد طلبات الموزعين وإيقافهم',
+        'distributors.packages.assign':'تحديد الباقات وحدود الموزعين',
+        'distributors.requests.review':'مراجعة طلبات الكروت للموزعين',
+        'vouchers.packages.manage':'إدارة تعريفات باقات الكروت',
+      };
+      final batch = db.batch();
+      for (final entry in additions.entries) {
+        batch.insert('permissions', {'permission_key':entry.key,'description':entry.value});
+        batch.insert('role_permissions', {'role_key':'system_manager','permission_key':entry.key});
+      }
+      await batch.commit(noResult: true);
+    }
+
     if (oldVersion < 2) {
       await db.execute('''CREATE TABLE user_permissions (
         user_id INTEGER NOT NULL, permission_key TEXT NOT NULL,
