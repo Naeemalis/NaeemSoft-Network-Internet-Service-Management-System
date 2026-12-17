@@ -98,6 +98,76 @@ class _DistributorManagementScreenState extends State<DistributorManagementScree
     if (saved == true && mounted) setState(_reload);
   }
 
+
+  Future<void> _recordAccountEntry() async {
+    final distributors = await _repo.listDistributors(widget.actor);
+    final eligible = distributors.where((d) => d.status == 'approved' || d.status == 'suspended').toList();
+    if (eligible.isEmpty) { _showError(StateError('لا يوجد موزع مسجل لإضافة قيد مالي.')); return; }
+    final amount = TextEditingController();
+    final currency = TextEditingController(text: 'DJF');
+    final note = TextEditingController();
+    int? selectedDistributor = eligible.first.id;
+    String entryType = 'charge';
+    String direction = 'debit';
+    final confirmed = await showDialog<bool>(context: context, builder: (dialogContext) =>
+      StatefulBuilder(builder: (context, setDialogState) => AlertDialog(
+        title: const Text('تسجيل حركة مالية للموزع'),
+        content: SizedBox(width: 420, child: SingleChildScrollView(child: Column(
+          mainAxisSize: MainAxisSize.min, children: [
+            DropdownButtonFormField<int>(
+              value: selectedDistributor,
+              decoration: const InputDecoration(labelText: 'الموزع'),
+              items: eligible.map((d) => DropdownMenuItem(value: d.id,
+                child: Text(d.businessName))).toList(),
+              onChanged: (value) => setDialogState(() => selectedDistributor = value)),
+            DropdownButtonFormField<String>(
+              value: entryType,
+              decoration: const InputDecoration(labelText: 'نوع الحركة'),
+              items: const [
+                DropdownMenuItem(value: 'charge', child: Text('استحقاق على الموزع')),
+                DropdownMenuItem(value: 'payment', child: Text('دفعة من الموزع')),
+                DropdownMenuItem(value: 'adjustment', child: Text('تسوية')),
+              ],
+              onChanged: (value) => setDialogState(() {
+                entryType = value ?? 'charge';
+                direction = entryType == 'payment' ? 'credit' : 'debit';
+              })),
+            DropdownButtonFormField<String>(
+              value: direction,
+              decoration: const InputDecoration(labelText: 'اتجاه القيد'),
+              items: const [
+                DropdownMenuItem(value: 'debit', child: Text('مدين — يزيد المستحق')),
+                DropdownMenuItem(value: 'credit', child: Text('دائن — يخفض المستحق')),
+              ],
+              onChanged: (value) => setDialogState(() => direction = value ?? 'debit')),
+            TextField(controller: amount, keyboardType: TextInputType.number,
+              decoration: const InputDecoration(labelText: 'المبلغ بأصغر وحدة نقدية')),
+            TextField(controller: currency,
+              decoration: const InputDecoration(labelText: 'رمز العملة')),
+            TextField(controller: note,
+              decoration: const InputDecoration(labelText: 'البيان / رقم الإيصال')),
+          ]))),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('إلغاء')),
+          FilledButton(onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('حفظ القيد')),
+        ],
+      )));
+    if (confirmed == true && selectedDistributor != null) {
+      try {
+        final value = int.tryParse(amount.text.trim());
+        if (value == null || value <= 0) throw ArgumentError('أدخل مبلغًا صحيحًا أكبر من صفر.');
+        await _repo.recordDistributorAccountEntry(actor: widget.actor,
+          distributorId: selectedDistributor!, entryType: entryType,
+          direction: direction, amountMinor: value, currencyCode: currency.text,
+          note: note.text);
+        if (mounted) setState(_reload);
+      } catch (e) { _showError(e); }
+    }
+    amount.dispose(); currency.dispose(); note.dispose();
+  }
+
   Future<void> _deliverRequest(Map<String, Object?> request) async {
     try {
       await _repo.deliverApprovedVoucherRequest(actor: widget.actor,
@@ -260,6 +330,10 @@ class _DistributorManagementScreenState extends State<DistributorManagementScree
           },
         ),
               ListView(padding: const EdgeInsets.all(12), children: [
+          Align(alignment: Alignment.centerLeft, child: FilledButton.icon(
+            onPressed: _recordAccountEntry,
+            icon: const Icon(Icons.add_card), label: const Text('تسجيل قيد مالي'))),
+          const SizedBox(height: 12),
           Text('مخزون الكروت لدى الموزعين',
             style: Theme.of(context).textTheme.titleLarge),
           const SizedBox(height: 8),
