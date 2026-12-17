@@ -156,6 +156,7 @@ class AppDatabase {
       'distributors.packages.assign':'تحديد الباقات وحدود الموزعين',
       'distributors.requests.review':'مراجعة طلبات الكروت للموزعين',
       'vouchers.packages.manage':'إدارة تعريفات باقات الكروت',
+      'distributors.requests.create':'إرسال طلبات الكروت للموزع',
       'users.manage':'إدارة المستخدمين والصلاحيات',
       'reports.view':'عرض التقارير',
       'settings.manage':'إدارة إعدادات النظام',
@@ -215,6 +216,7 @@ class AppDatabase {
         'distributors.packages.assign':'تحديد الباقات وحدود الموزعين',
         'distributors.requests.review':'مراجعة طلبات الكروت للموزعين',
         'vouchers.packages.manage':'إدارة تعريفات باقات الكروت',
+        'distributors.requests.create':'إرسال طلبات الكروت للموزع',
       };
       final batch = db.batch();
       for (final entry in additions.entries) {
