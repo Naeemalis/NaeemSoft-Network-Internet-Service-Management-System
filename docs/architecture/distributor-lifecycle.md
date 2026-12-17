@@ -25,7 +25,7 @@ The manager assigns specific packages to each approved distributor and configure
 Pending requests reserve their requested quantities against the configured daily/monthly limits to avoid multiple simultaneous pending requests exceeding the allowance.
 
 ## Important accounting and integration boundary
-Approval is not voucher generation, delivery, sale, or cash collection. The current workflow records approval only. Actual unique voucher credentials, router/authentication provisioning, printing, distributor stock ledger, wholesale/commission terms, settlement, receivables, and cashbox posting are not implemented yet. Do not recognize revenue merely because a request was approved.
+Approval alone is not delivery, sale, or cash collection. Delivery now generates unique credentials and assigns them to distributor inventory. It does not provision them on a router, activate them, print them, or collect payment. Do not recognize revenue merely because a request was approved or delivered.
 
 ## Database
 Schema version 3 adds:
@@ -49,6 +49,14 @@ The repository contains the implementation and migration, but Flutter analysis, 
 - The wholesale-versus-commission commercial agreement has not been selected. Therefore the system does not infer a network receivable from a retail sale or from request approval/delivery. Manager-entered financial charges/payments remain explicit until settlement terms and prices are configured.
 - The database upgrade to version 4 creates `distributor_stock_movements`, `distributor_sales`, and `distributor_account_entries`; existing data is retained.
 
+## Voucher credential inventory (schema v5)
+
+- Delivering an approved request generates one unique username/password per approved card and stores the credentials in the new `vouchers` table.
+- The password is encrypted with AES-256-GCM. The installation key is stored through Android secure storage; SQLite stores only ciphertext, nonce, and authentication tag.
+- Each card keeps a snapshot of its package terms so later package edits do not change previously generated cards.
+- Credentials are assigned to the distributor. A quantity-based reported sale consumes the oldest assigned credentials and marks them `sold` transactionally with the sale ledger.
+- Implemented credential states are `assigned` and `sold`. Neither state means router activation.
+
 ## Current boundary
 
-This is a quantity ledger, not yet a unique credential inventory. Individual voucher usernames/passwords, router provisioning, redemption validation, print batches, returns authorization, and automatic cash collection reconciliation remain unimplemented. No Flutter analysis, tests, migration execution, or Android build has been run.
+Router provisioning, first-authentication activation, usage/expiry enforcement, credential reveal/printing UI, cross-device synchronization, returns authorization, and automatic cash collection reconciliation remain unimplemented. Dependency resolution, Flutter analysis, tests, migration execution, and Android build/device verification have not been run.
