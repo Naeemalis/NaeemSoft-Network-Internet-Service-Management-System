@@ -12,7 +12,7 @@ class AppDatabase {
     final root = await getDatabasesPath();
     _database = await openDatabase(
       p.join(root, 'naeemsoft_network.db'),
-      version: 4,
+      version: 5,
       onConfigure: (db) async => db.execute('PRAGMA foreign_keys = ON'),
       onCreate: _createSchema,
       onUpgrade: _upgradeSchema,
@@ -173,6 +173,29 @@ class AppDatabase {
     await db.execute('CREATE INDEX idx_sales_distributor_date ON distributor_sales(distributor_id, sold_at)');
     await db.execute('CREATE INDEX idx_account_distributor_date ON distributor_account_entries(distributor_id, occurred_at)');
 
+    await db.execute('''CREATE TABLE vouchers (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      username TEXT NOT NULL COLLATE NOCASE UNIQUE,
+      encrypted_password TEXT NOT NULL,
+      encryption_nonce TEXT NOT NULL,
+      encryption_mac TEXT NOT NULL,
+      package_id INTEGER NOT NULL,
+      distributor_id INTEGER NOT NULL,
+      request_id INTEGER NOT NULL,
+      package_snapshot_json TEXT NOT NULL,
+      status TEXT NOT NULL DEFAULT 'assigned',
+      created_at TEXT NOT NULL,
+      delivered_at TEXT NOT NULL,
+      sold_at TEXT,
+      activated_at TEXT,
+      expires_at TEXT,
+      FOREIGN KEY(package_id) REFERENCES voucher_packages(id),
+      FOREIGN KEY(distributor_id) REFERENCES distributors(id),
+      FOREIGN KEY(request_id) REFERENCES voucher_requests(id)
+    )''');
+    await db.execute('CREATE INDEX idx_vouchers_distributor_status ON vouchers(distributor_id, status, package_id)');
+    await db.execute('CREATE INDEX idx_vouchers_request ON vouchers(request_id)');
+
     await db.execute('''CREATE TABLE network_settings (
       setting_key TEXT PRIMARY KEY, setting_value TEXT NOT NULL, updated_at TEXT NOT NULL
     )''');
@@ -332,5 +355,29 @@ class AppDatabase {
     }
 
 
+    if (oldVersion < 5) {
+      await db.execute('''CREATE TABLE vouchers (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        username TEXT NOT NULL COLLATE NOCASE UNIQUE,
+        encrypted_password TEXT NOT NULL,
+        encryption_nonce TEXT NOT NULL,
+        encryption_mac TEXT NOT NULL,
+        package_id INTEGER NOT NULL,
+        distributor_id INTEGER NOT NULL,
+        request_id INTEGER NOT NULL,
+        package_snapshot_json TEXT NOT NULL,
+        status TEXT NOT NULL DEFAULT 'assigned',
+        created_at TEXT NOT NULL,
+        delivered_at TEXT NOT NULL,
+        sold_at TEXT,
+        activated_at TEXT,
+        expires_at TEXT,
+        FOREIGN KEY(package_id) REFERENCES voucher_packages(id),
+        FOREIGN KEY(distributor_id) REFERENCES distributors(id),
+        FOREIGN KEY(request_id) REFERENCES voucher_requests(id)
+      )''');
+      await db.execute('CREATE INDEX idx_vouchers_distributor_status ON vouchers(distributor_id, status, package_id)');
+      await db.execute('CREATE INDEX idx_vouchers_request ON vouchers(request_id)');
+    }
   }
 }
