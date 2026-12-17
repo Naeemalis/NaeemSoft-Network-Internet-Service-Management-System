@@ -185,6 +185,7 @@ class _DistributorPortalScreenState extends State<DistributorPortalScreen> {
             if (rows.isEmpty) return const Text('لا يوجد مخزون مستلم حتى الآن.');
             return Column(children: rows.map((row) => Card(child: ListTile(
               title: Text(row['package_name'] as String),
+              subtitle: Text('استلم: ${row['received_quantity']} · باع: ${row['sold_quantity']}'),
               trailing: Row(mainAxisSize: MainAxisSize.min, children: [
                 Text('${row['stock_balance']} كرت'),
                 IconButton(tooltip: 'تسجيل بيع', icon: const Icon(Icons.point_of_sale),
@@ -230,7 +231,8 @@ class _DistributorPortalScreenState extends State<DistributorPortalScreen> {
             final rows = snapshot.data ?? [];
             if (rows.isEmpty) return const Text('لا توجد تسويات مالية مسجلة.');
             return Column(children: rows.map((row) => Card(child: ListTile(
-              title: Text('الرصيد المستحق: ${row['balance_minor'] ?? 0} ${row['currency_code'] ?? '—'}'),
+              title: Text('الرصيد: ${row['balance_minor'] ?? 0} ${row['currency_code'] ?? '—'}'),
+              subtitle: Text('الاستحقاقات: ${row['charges_minor'] ?? 0} · المدفوع: ${row['payments_minor'] ?? 0}'),
               leading: const Icon(Icons.account_balance_wallet_outlined),
             ))).toList());
           },
