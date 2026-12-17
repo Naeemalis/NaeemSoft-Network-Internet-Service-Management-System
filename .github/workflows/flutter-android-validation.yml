@@ -25,7 +25,7 @@ jobs:
           channel: stable
           cache: true
       - name: Generate Android platform scaffold
-        run: flutter create --platforms=android --project-name naeemsoft_network --org com.naeemsoft .
+        run: flutter create --platforms=android --project-name naeemsoft_network --org com.naeemsoft . && rm -f test/widget_test.dart
       - name: Install dependencies
         run: flutter pub get
       - name: Analyze
