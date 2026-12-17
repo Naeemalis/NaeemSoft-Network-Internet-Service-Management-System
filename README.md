@@ -11,21 +11,27 @@
 - Arabic, English, and French interface support.
 - No software license activation or subscription lock.
 
-## Repository status
-The `feature/android-foundation` branch contains the initial Flutter source foundation:
-- Application entry point and Arabic-first login screen shell.
-- Customer-session screen shell.
-- Vendor-neutral network-device adapter contract.
-- Architecture and implementation notes.
+## Current implementation status
+The `feature/android-foundation` branch now includes:
+- Flutter application entry point with first-run installation gate.
+- First-run form for network identity and initial System Manager account.
+- Local SQLite schema for users, roles, permissions, network settings, devices, and audit events.
+- Atomic first-run setup transaction.
+- PBKDF2-HMAC-SHA256 password hashing with per-password salt.
+- Login connected to local account verification and permission loading.
+- Permission-aware management home and logout audit.
+- Customer-session screen shell and vendor-neutral device adapter contract.
+- Password-hashing unit tests and architecture documentation.
 
-This is an early source scaffold, **not yet a complete or build-verified Android project**. Android Gradle platform files, authentication, SQLite persistence, native Kotlin services, router integrations, and automated tests remain to be implemented. No APK is available yet.
+This remains an early development foundation, **not a verified Android build**. Router integration, automatic device discovery, role/user administration, Android Keystore credential storage, Kotlin background services, voucher enforcement, and physical-device tests are still pending. Android platform/Gradle scaffold has not yet been verified, and no APK is available.
 
 ## Documentation
 - [Android foundation and implementation sequence](docs/architecture/android-foundation.md)
+- [Network device onboarding and discovery](docs/architecture/network-device-onboarding.md)
 - [Customer session management requirements](docs/requirements/customer-session-management.md)
 
-## Development
-After the Android platform scaffold and Flutter SDK setup are added, run:
+## Development checks
+Once the Android platform scaffold and Flutter SDK are available, run:
 ```bash
 flutter pub get
 flutter analyze
