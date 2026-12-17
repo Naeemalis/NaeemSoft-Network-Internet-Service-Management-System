@@ -392,11 +392,11 @@ class _CreateDistributorDialogState extends State<_CreateDistributorDialog> {
     }
   }
 
-  Widget _field(TextEditingController c, String label, {bool secret = false, int min = 1}) =>
+  Widget _field(TextEditingController c, String label, {bool secret = false, int min = 1, bool optional = false}) =>
     TextFormField(controller: c, obscureText: secret,
       decoration: InputDecoration(labelText: label),
-      validator: (v) => v == null || v.trim().length < min
-        ? 'الحد الأدنى $min' : null);
+      validator: (v) => optional && (v == null || v.trim().isEmpty) ? null :
+        (v == null || v.trim().length < min ? 'الحد الأدنى $min' : null));
 
   @override
   Widget build(BuildContext context) => AlertDialog(
@@ -408,7 +408,7 @@ class _CreateDistributorDialogState extends State<_CreateDistributorDialog> {
         _field(_phone, 'رقم الهاتف'),
         _field(_username, 'اسم الدخول', min: 3),
         _field(_password, 'كلمة المرور المؤقتة', secret: true, min: 12),
-        _field(_address, 'العنوان (اختياري)'),
+        _field(_address, 'العنوان (اختياري)', optional: true),
       ])))),
     actions: [
       TextButton(onPressed: _busy ? null : () => Navigator.pop(context),
