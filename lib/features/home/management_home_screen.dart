@@ -6,6 +6,7 @@ import '../../data/local/app_database.dart';
 import '../users/user_management_screen.dart';
 import '../distributors/distributor_management_screen.dart';
 import '../distributors/distributor_portal_screen.dart';
+import '../network/router_profiles_screen.dart';
 
 class ManagementHomeScreen extends StatelessWidget {
   const ManagementHomeScreen({super.key,required this.user});
@@ -65,6 +66,16 @@ class ManagementHomeScreen extends StatelessWidget {
               leading:Icon(Icons.radar),
               title:Text('اكتشاف أجهزة الشبكة'),
               subtitle:Text('ستتاح عملية الاكتشاف بعد تنفيذ موصلات الأجهزة'),
+            )),
+          if (isManager && (user.can('network.devices.configure') || user.can('network.devices.view')))
+            Card(child:ListTile(
+              leading:const Icon(Icons.router_outlined),
+              title:const Text('إعداد الراوتر وخادم المصادقة'),
+              subtitle:const Text('إدخال الشركة والموديل وعنوان الإدارة وبيانات الاتصال'),
+              trailing:const Icon(Icons.chevron_left),
+              onTap:() => Navigator.of(context).push(
+                MaterialPageRoute(builder:(_) => RouterProfilesScreen(actor:user)),
+              ),
             )),
           if (user.roleKey == 'distributor' && user.can('distributors.requests.create'))
             Card(child:ListTile(
