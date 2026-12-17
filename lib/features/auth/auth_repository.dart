@@ -1,3 +1,4 @@
+import 'package:sqflite/sqflite.dart';
 import '../../data/local/app_database.dart';
 import 'password_hasher.dart';
 
