@@ -3,6 +3,7 @@ import '../auth/auth_repository.dart';
 import '../auth/login_screen.dart';
 import '../customers/customer_sessions_screen.dart';
 import '../../data/local/app_database.dart';
+import '../users/user_management_screen.dart';
 
 class ManagementHomeScreen extends StatelessWidget {
   const ManagementHomeScreen({super.key,required this.user});
@@ -64,10 +65,14 @@ class ManagementHomeScreen extends StatelessWidget {
               subtitle:Text('ستتاح عملية الاكتشاف بعد تنفيذ موصلات الأجهزة'),
             )),
           if (isManager && user.can('users.manage'))
-            const Card(child:ListTile(
-              leading:Icon(Icons.admin_panel_settings_outlined),
-              title:Text('إدارة المستخدمين والصلاحيات'),
-              subtitle:Text('واجهة الإدارة قيد التنفيذ'),
+            Card(child:ListTile(
+              leading:const Icon(Icons.admin_panel_settings_outlined),
+              title:const Text('إدارة المستخدمين والصلاحيات'),
+              subtitle:const Text('إنشاء الحسابات وتحديد الصلاحيات وإيقافها'),
+              trailing:const Icon(Icons.chevron_left),
+              onTap:() => Navigator.of(context).push(
+                MaterialPageRoute(builder:(_) => UserManagementScreen(actor:user)),
+              ),
             )),
           const Card(child:ListTile(
             leading:Icon(Icons.info_outline),
