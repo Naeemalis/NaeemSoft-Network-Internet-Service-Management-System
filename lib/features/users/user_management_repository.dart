@@ -36,7 +36,6 @@ class UserManagementRepository {
 
   static const assignableRoles = <String, String>{
     'network_operator': 'مشغل الشبكة',
-    'distributor': 'موزع الكروت',
   };
 
   Future<List<Map<String, String>>> getPermissionCatalog(
