@@ -617,7 +617,7 @@ class DistributorManagementRepository {
       if (distributorId == null) {
         return db.rawQuery('''
           SELECT d.id AS distributor_id, d.business_name, p.id AS package_id,
-            p.package_name, p.currency_code,
+            p.package_name, p.currency_code, p.price_minor,
             COALESCE(SUM(CASE
               WHEN m.movement_type IN ('delivery','return_in','adjustment_in') THEN m.quantity
               WHEN m.movement_type IN ('sale','return_out','adjustment_out') THEN -m.quantity
@@ -641,7 +641,7 @@ class DistributorManagementRepository {
     }
     return db.rawQuery('''
       SELECT d.id AS distributor_id, d.business_name, p.id AS package_id,
-        p.package_name, p.currency_code,
+        p.package_name, p.currency_code, p.price_minor,
         COALESCE(SUM(CASE
           WHEN m.movement_type IN ('delivery','return_in','adjustment_in') THEN m.quantity
           WHEN m.movement_type IN ('sale','return_out','adjustment_out') THEN -m.quantity
