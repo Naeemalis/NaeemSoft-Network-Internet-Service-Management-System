@@ -37,7 +37,7 @@ class NetworkLinkRepository {
     await db.insert('audit_log', {
       'actor_user_id': actor.id, 'action_key': 'network.link.saved',
       'target_type': 'network_link', 'target_id': link.stableKey,
-      'details_json': '{"source":"\${link.sourceDeviceKey}","target":"\${link.targetDeviceKey}"}',
+      'details_json': '{"source":"' + link.sourceDeviceKey + '","target":"' + link.targetDeviceKey + '"}',
       'occurred_at': now,
     });
   }
