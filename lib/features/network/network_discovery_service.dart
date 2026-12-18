@@ -130,6 +130,12 @@ class NetworkDiscoveryService {
       throw ArgumentError('يسمح بنطاق IPv4 خاص من /16 إلى /30.');
     }
     final bytes = address.rawAddress;
+    final isPrivate = bytes[0] == 10 ||
+        (bytes[0] == 172 && bytes[1] >= 16 && bytes[1] <= 31) ||
+        (bytes[0] == 192 && bytes[1] == 168);
+    if (!isPrivate) {
+      throw ArgumentError('الاكتشاف مسموح فقط لعناوين IPv4 الخاصة (10/8 أو 172.16/12 أو 192.168/16).');
+    }
     final ip = (bytes[0] << 24) | (bytes[1] << 16) |
         (bytes[2] << 8) | bytes[3];
     final mask = (0xffffffff << (32 - prefix)) & 0xffffffff;
