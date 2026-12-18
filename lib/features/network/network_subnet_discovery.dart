@@ -77,10 +77,10 @@ class NetworkSubnetDiscovery {
           updated++;
           continue;
         }
-        final stableKey = 'discovered-ip-\${endpoint.address.replaceAll('.', '-')}';
+        final stableKey = 'discovered-ip-${endpoint.address.replaceAll('.', '-')}';
         await txn.insert('network_devices', {
           'stable_key': stableKey,
-          'display_name': 'جهاز مكتشف \${endpoint.address}',
+          'display_name': 'جهاز مكتشف ${endpoint.address}',
           'vendor': 'غير معروف',
           'model': 'غير معروف',
           'device_type': 'unknown',
