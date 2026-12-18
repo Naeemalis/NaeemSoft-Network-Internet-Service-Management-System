@@ -12,7 +12,7 @@ class AppDatabase {
     final root = await getDatabasesPath();
     _database = await openDatabase(
       p.join(root, 'naeemsoft_network.db'),
-      version: 6,
+      version: 7,
       onConfigure: (db) async => db.execute('PRAGMA foreign_keys = ON'),
       onCreate: _createSchema,
       onUpgrade: _upgradeSchema,
@@ -204,6 +204,35 @@ class AppDatabase {
     await db.execute('CREATE INDEX idx_vouchers_request ON vouchers(request_id)');
     await db.execute('CREATE INDEX idx_vouchers_router_status ON vouchers(router_stable_key, enforcement_status)');
 
+    await db.execute('''CREATE TABLE sync_outbox (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      event_id TEXT NOT NULL UNIQUE,
+      entity_type TEXT NOT NULL,
+      entity_id TEXT NOT NULL,
+      operation TEXT NOT NULL,
+      payload_json TEXT NOT NULL,
+      created_at TEXT NOT NULL,
+      attempts INTEGER NOT NULL DEFAULT 0,
+      last_error TEXT,
+      delivered_at TEXT
+    )''');
+    await db.execute('CREATE INDEX idx_sync_outbox_pending ON sync_outbox(delivered_at, created_at)');
+    await db.execute('''CREATE TABLE sync_cursors (
+      peer_id TEXT PRIMARY KEY,
+      last_received_event_id TEXT,
+      last_success_at TEXT,
+      updated_at TEXT NOT NULL
+    )''');
+    await db.execute('''CREATE TABLE sync_conflicts (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      event_id TEXT NOT NULL,
+      entity_type TEXT NOT NULL,
+      entity_id TEXT NOT NULL,
+      local_payload_json TEXT NOT NULL,
+      remote_payload_json TEXT NOT NULL,
+      detected_at TEXT NOT NULL,
+      resolution TEXT
+    )''');
     await db.execute('''CREATE TABLE network_settings (
       setting_key TEXT PRIMARY KEY, setting_value TEXT NOT NULL, updated_at TEXT NOT NULL
     )''');
@@ -386,6 +415,38 @@ class AppDatabase {
       )''');
       await db.execute('CREATE INDEX idx_vouchers_distributor_status ON vouchers(distributor_id, status, package_id)');
       await db.execute('CREATE INDEX idx_vouchers_request ON vouchers(request_id)');
+    if (oldVersion < 7) {
+      await db.execute('''CREATE TABLE sync_outbox (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        event_id TEXT NOT NULL UNIQUE,
+        entity_type TEXT NOT NULL,
+        entity_id TEXT NOT NULL,
+        operation TEXT NOT NULL,
+        payload_json TEXT NOT NULL,
+        created_at TEXT NOT NULL,
+        attempts INTEGER NOT NULL DEFAULT 0,
+        last_error TEXT,
+        delivered_at TEXT
+      )''');
+      await db.execute('CREATE INDEX idx_sync_outbox_pending ON sync_outbox(delivered_at, created_at)');
+      await db.execute('''CREATE TABLE sync_cursors (
+        peer_id TEXT PRIMARY KEY,
+        last_received_event_id TEXT,
+        last_success_at TEXT,
+        updated_at TEXT NOT NULL
+      )''');
+      await db.execute('''CREATE TABLE sync_conflicts (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        event_id TEXT NOT NULL,
+        entity_type TEXT NOT NULL,
+        entity_id TEXT NOT NULL,
+        local_payload_json TEXT NOT NULL,
+        remote_payload_json TEXT NOT NULL,
+        detected_at TEXT NOT NULL,
+        resolution TEXT
+      )''');
+    }
+
     if (oldVersion < 6) {
       await db.execute("ALTER TABLE vouchers ADD COLUMN router_stable_key TEXT");
       await db.execute("ALTER TABLE vouchers ADD COLUMN router_voucher_id TEXT");
