@@ -13,6 +13,28 @@ void main() {
     expect(packet, contains(0x06));
   });
 
+  test('SNMPv2c SET packet uses SET-REQUEST PDU and typed value', () {
+    final packet = SnmpV2cBerCodec.setRequest(
+      community: 'write-secret', requestId: 77,
+      objectIdentifier: '1.3.6.1.2.1.1.6.0',
+      valueTag: 0x04,
+      valueBytes: SnmpV2cBerCodec.octetStringBytes('Roof cabinet'),
+    );
+    expect(packet.first, 0x30);
+    expect(packet, contains(0xa3));
+    expect(packet, contains(0x06));
+    expect(packet, contains(0x04));
+    expect(SnmpV2cBerCodec.integerBytes(2), [2]);
+  });
+
+  test('SNMP SET rejects an empty write community', () {
+    expect(() => SnmpV2cBerCodec.setRequest(
+      community: '', requestId: 1,
+      objectIdentifier: '1.3.6.1.2.1.1.6.0',
+      valueTag: 0x04, valueBytes: SnmpV2cBerCodec.octetStringBytes('Site'),
+    ), throwsArgumentError);
+  });
+
   test('SNMP GET rejects empty community and malformed OID', () {
     expect(() => SnmpV2cBerCodec.getRequest(community: '', requestId: 1,
       objectIdentifiers: ['1.3.6.1.2.1.1.1.0']), throwsArgumentError);
