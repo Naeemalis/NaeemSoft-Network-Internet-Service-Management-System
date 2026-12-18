@@ -94,9 +94,9 @@ class _NetworkTopologyScreenState extends State<NetworkTopologyScreen> {
       if (!mounted) return;
       setState(_reload);
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-        content: Text('اكتمل فحص \${report.scannedAddresses} عنواناً؛ '
-          'عُثر على \${report.discovered.length} جهاز يستجيب، '
-          'وتم تحديث \${report.updatedExisting} جهاز مسجل.'),
+        content: Text('اكتمل فحص ${report.scannedAddresses} عنواناً؛ '
+          'عُثر على ${report.discovered.length} جهاز يستجيب، '
+          'وتم تحديث ${report.updatedExisting} جهاز مسجل.'),
       ));
     } catch (error) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(
