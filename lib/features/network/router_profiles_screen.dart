@@ -7,8 +7,9 @@ import '../../network/adapters/router_adapter_registry.dart';
 import '../auth/auth_repository.dart';
 
 class RouterProfilesScreen extends StatefulWidget {
-  const RouterProfilesScreen({super.key, required this.actor});
+  const RouterProfilesScreen({super.key, required this.actor, this.adapterRegistry});
   final AuthenticatedUser actor;
+  final RouterAdapterRegistry? adapterRegistry;
 
   @override
   State<RouterProfilesScreen> createState() => _RouterProfilesScreenState();
@@ -17,8 +18,8 @@ class RouterProfilesScreen extends StatefulWidget {
 class _RouterProfilesScreenState extends State<RouterProfilesScreen> {
   final _db = AppDatabase.instance;
   final _credentialVault = const RouterCredentialVault();
-  // No driver is advertised until an exact model/firmware implementation is registered.
-  final _adapterRegistry = RouterAdapterRegistry();
+  // Drivers are injected by the application composition root; no generic fallback exists.
+  late final RouterAdapterRegistry _adapterRegistry = widget.adapterRegistry ?? RouterAdapterRegistry();
   late Future<List<Map<String, Object?>>> _routers;
 
   @override
