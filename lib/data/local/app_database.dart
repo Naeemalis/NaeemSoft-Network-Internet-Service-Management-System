@@ -362,17 +362,6 @@ class AppDatabase {
     }
 
 
-    if (oldVersion < 6) {
-      await db.execute("ALTER TABLE vouchers ADD COLUMN router_stable_key TEXT");
-      await db.execute("ALTER TABLE vouchers ADD COLUMN router_voucher_id TEXT");
-      await db.execute("ALTER TABLE vouchers ADD COLUMN authentication_method TEXT");
-      await db.execute("ALTER TABLE vouchers ADD COLUMN used_bytes INTEGER NOT NULL DEFAULT 0");
-      await db.execute("ALTER TABLE vouchers ADD COLUMN used_seconds INTEGER NOT NULL DEFAULT 0");
-      await db.execute("ALTER TABLE vouchers ADD COLUMN last_usage_at TEXT");
-      await db.execute("ALTER TABLE vouchers ADD COLUMN enforcement_status TEXT NOT NULL DEFAULT 'not_provisioned'");
-      await db.execute('CREATE INDEX idx_vouchers_router_status ON vouchers(router_stable_key, enforcement_status)');
-    }
-
     if (oldVersion < 5) {
       await db.execute('''CREATE TABLE vouchers (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -396,6 +385,17 @@ class AppDatabase {
       )''');
       await db.execute('CREATE INDEX idx_vouchers_distributor_status ON vouchers(distributor_id, status, package_id)');
       await db.execute('CREATE INDEX idx_vouchers_request ON vouchers(request_id)');
+    if (oldVersion < 6) {
+      await db.execute("ALTER TABLE vouchers ADD COLUMN router_stable_key TEXT");
+      await db.execute("ALTER TABLE vouchers ADD COLUMN router_voucher_id TEXT");
+      await db.execute("ALTER TABLE vouchers ADD COLUMN authentication_method TEXT");
+      await db.execute("ALTER TABLE vouchers ADD COLUMN used_bytes INTEGER NOT NULL DEFAULT 0");
+      await db.execute("ALTER TABLE vouchers ADD COLUMN used_seconds INTEGER NOT NULL DEFAULT 0");
+      await db.execute("ALTER TABLE vouchers ADD COLUMN last_usage_at TEXT");
+      await db.execute("ALTER TABLE vouchers ADD COLUMN enforcement_status TEXT NOT NULL DEFAULT 'not_provisioned'");
+      await db.execute('CREATE INDEX idx_vouchers_router_status ON vouchers(router_stable_key, enforcement_status)');
+    }
+
     }
   }
 }
