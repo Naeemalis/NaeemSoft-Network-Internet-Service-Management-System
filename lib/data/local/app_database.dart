@@ -12,7 +12,7 @@ class AppDatabase {
     final root = await getDatabasesPath();
     _database = await openDatabase(
       p.join(root, 'naeemsoft_network.db'),
-      version: 8,
+      version: 9,
       onConfigure: (db) async => db.execute('PRAGMA foreign_keys = ON'),
       onCreate: _createSchema,
       onUpgrade: _upgradeSchema,
@@ -274,6 +274,7 @@ class AppDatabase {
       'network.devices.discover':'اكتشاف أجهزة الشبكة',
       'network.devices.configure':'إضافة أجهزة الشبكة وإعداد اتصالها',
       'network.devices.view':'عرض أجهزة الشبكة وحالتها',
+      'network.devices.control':'تنفيذ أوامر الكتابة والتحكم على أجهزة الشبكة',
       'network.sessions.view':'عرض العملاء المتصلين',
       'network.sessions.disconnect':'فصل جلسة عميل',
       'vouchers.generate':'طلب أو توليد كروت الإنترنت',
@@ -480,6 +481,17 @@ class AppDatabase {
       await db.execute("ALTER TABLE vouchers ADD COLUMN enforcement_status TEXT NOT NULL DEFAULT 'not_provisioned'");
       await db.execute('CREATE INDEX idx_vouchers_router_status ON vouchers(router_stable_key, enforcement_status)');
     }
+    if (oldVersion < 9) {
+      await db.insert('permissions', {
+        'permission_key': 'network.devices.control',
+        'description': 'تنفيذ أوامر الكتابة والتحكم على أجهزة الشبكة',
+      });
+      await db.insert('role_permissions', {
+        'role_key': 'system_manager',
+        'permission_key': 'network.devices.control',
+      });
+    }
+
     if (oldVersion < 8) {
     await db.execute('''CREATE TABLE network_links (
       id INTEGER PRIMARY KEY AUTOINCREMENT, stable_key TEXT NOT NULL UNIQUE,
