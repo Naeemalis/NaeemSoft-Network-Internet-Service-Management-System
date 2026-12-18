@@ -4,6 +4,9 @@ import 'package:naeemsoft_network/network/adapters/router_voucher_adapter.dart';
 import 'package:naeemsoft_network/network/adapters/network_device_adapter.dart';
 
 class _FakeRouterAdapter implements RouterVoucherAdapter {
+  _FakeRouterAdapter({this.firmware = '1.2.3'});
+
+  final String firmware;
   @override
   String get vendor => 'Example';
   @override
@@ -26,7 +29,7 @@ class _FakeRouterAdapter implements RouterVoucherAdapter {
         createCredentials: true,
         disableCredentials: true,
         readUsageCounters: true,
-        firmware: '1.2.3',
+        firmware: firmware,
       );
   @override
   Future<VoucherProvisionResult> provisionVoucher({
@@ -128,7 +131,7 @@ void main() {
       ],
     );
     final assessment = await registry.assessRegistered(
-      adapter: _FakeRouterAdapter(),
+      adapter: _FakeRouterAdapter(firmware: 'v1.2.3'),
       vendor: 'EXAMPLE',
       model: 'model a',
       authenticationMethod: 'hotspot',
