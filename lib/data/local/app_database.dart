@@ -189,6 +189,13 @@ class AppDatabase {
       sold_at TEXT,
       activated_at TEXT,
       expires_at TEXT,
+      router_stable_key TEXT,
+      router_voucher_id TEXT,
+      authentication_method TEXT,
+      used_bytes INTEGER NOT NULL DEFAULT 0,
+      used_seconds INTEGER NOT NULL DEFAULT 0,
+      last_usage_at TEXT,
+      enforcement_status TEXT NOT NULL DEFAULT 'not_provisioned',
       FOREIGN KEY(package_id) REFERENCES voucher_packages(id),
       FOREIGN KEY(distributor_id) REFERENCES distributors(id),
       FOREIGN KEY(request_id) REFERENCES voucher_requests(id)
