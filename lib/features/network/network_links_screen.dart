@@ -154,7 +154,7 @@ class _NetworkLinksScreenState extends State<NetworkLinksScreen> {
         future: _deviceFuture,
         builder: (context, deviceSnapshot) {
           if (!deviceSnapshot.hasData) {
-            if (deviceSnapshot.hasError) return Center(child: Text('تعذر تحميل الأجهزة: \${deviceSnapshot.error}'));
+            if (deviceSnapshot.hasError) return Center(child: Text('تعذر تحميل الأجهزة: ${deviceSnapshot.error}'));
             return const Center(child: CircularProgressIndicator());
           }
           final devices = deviceSnapshot.data!;
@@ -164,7 +164,7 @@ class _NetworkLinksScreenState extends State<NetworkLinksScreen> {
               if (linkSnapshot.connectionState == ConnectionState.waiting) {
                 return const Center(child: CircularProgressIndicator());
               }
-              if (linkSnapshot.hasError) return Center(child: Text('تعذر تحميل خطوط الربط: \${linkSnapshot.error}'));
+              if (linkSnapshot.hasError) return Center(child: Text('تعذر تحميل خطوط الربط: ${linkSnapshot.error}'));
               final links = linkSnapshot.data ?? [];
               return RefreshIndicator(
                 onRefresh: () async => setState(_reload),
@@ -174,7 +174,7 @@ class _NetworkLinksScreenState extends State<NetworkLinksScreen> {
                     Card(child: Padding(
                       padding: const EdgeInsets.all(12),
                       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        Text('خطوط الربط المسجلة: \${links.length}'),
+                        Text('خطوط الربط المسجلة: ${links.length}'),
                         const Text('كل خط يربط جهاز مصدر بجهاز وجهة، وتُحفظ قراءاته التاريخية بصورة مستقلة.'),
                         if (_canConfigure) Align(
                           alignment: Alignment.centerLeft,
@@ -198,7 +198,7 @@ class _NetworkLinksScreenState extends State<NetworkLinksScreen> {
                       return Card(child: ListTile(
                         leading: const Icon(Icons.compare_arrows),
                         title: Text('$fromName ← $toName'),
-                        subtitle: Text('النوع: \${link.linkType} · المجس: \${link.probeProtocol}\nالعنوان: \${link.managementAddress ?? 'غير محدد'}'),
+                        subtitle: Text('النوع: ${link.linkType} · المجس: ${link.probeProtocol}\nالعنوان: ${link.managementAddress ?? 'غير محدد'}'),
                         trailing: const Icon(Icons.sensors_outlined),
                       ));
                     }),
