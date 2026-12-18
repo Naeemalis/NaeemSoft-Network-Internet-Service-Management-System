@@ -12,7 +12,7 @@ class AppDatabase {
     final root = await getDatabasesPath();
     _database = await openDatabase(
       p.join(root, 'naeemsoft_network.db'),
-      version: 5,
+      version: 6,
       onConfigure: (db) async => db.execute('PRAGMA foreign_keys = ON'),
       onCreate: _createSchema,
       onUpgrade: _upgradeSchema,
@@ -354,6 +354,17 @@ class AppDatabase {
       
     }
 
+
+    if (oldVersion < 6) {
+      await db.execute("ALTER TABLE vouchers ADD COLUMN router_stable_key TEXT");
+      await db.execute("ALTER TABLE vouchers ADD COLUMN router_voucher_id TEXT");
+      await db.execute("ALTER TABLE vouchers ADD COLUMN authentication_method TEXT");
+      await db.execute("ALTER TABLE vouchers ADD COLUMN used_bytes INTEGER NOT NULL DEFAULT 0");
+      await db.execute("ALTER TABLE vouchers ADD COLUMN used_seconds INTEGER NOT NULL DEFAULT 0");
+      await db.execute("ALTER TABLE vouchers ADD COLUMN last_usage_at TEXT");
+      await db.execute("ALTER TABLE vouchers ADD COLUMN enforcement_status TEXT NOT NULL DEFAULT 'not_provisioned'");
+      await db.execute('CREATE INDEX idx_vouchers_router_status ON vouchers(router_stable_key, enforcement_status)');
+    }
 
     if (oldVersion < 5) {
       await db.execute('''CREATE TABLE vouchers (
