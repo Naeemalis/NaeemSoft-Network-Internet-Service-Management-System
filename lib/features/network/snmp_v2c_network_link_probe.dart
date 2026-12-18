@@ -20,6 +20,34 @@ class SnmpValue {
 
 /// Small BER codec for SNMPv2c GET and GET-RESPONSE messages.
 class SnmpV2cBerCodec {
+  static Uint8List setRequest({required String community, required int requestId,
+    required String objectIdentifier, required int valueTag, required Uint8List valueBytes}) {
+    if (community.isEmpty) throw ArgumentError('SNMP write community مطلوبة.');
+    final binding = _tlv(0x30, _join([
+      _encodeOid(objectIdentifier),
+      _tlv(valueTag, valueBytes),
+    ]));
+    final bindings = _tlv(0x30, binding);
+    final pdu = _tlv(0xa3, _join([
+      _encodeInteger(requestId), _encodeInteger(0), _encodeInteger(0), bindings,
+    ]));
+    return _tlv(0x30, _join([
+      _encodeInteger(1),
+      _tlv(0x04, Uint8List.fromList(community.codeUnits)),
+      pdu,
+    ]));
+  }
+
+  static Uint8List integerBytes(int value) {
+    if (value < 0) throw ArgumentError.value(value, 'value', 'SNMP integer must be non-negative.');
+    var remaining = value;
+    final bytes = <int>[];
+    do { bytes.insert(0, remaining & 0xff); remaining >>= 8; } while (remaining != 0);
+    if ((bytes.first & 0x80) != 0) bytes.insert(0, 0);
+    return Uint8List.fromList(bytes);
+  }
+
+  static Uint8List octetStringBytes(String value) => Uint8List.fromList(value.codeUnits);
   static Uint8List getRequest({required String community, required int requestId,
     required List<String> objectIdentifiers}) {
     if (community.isEmpty || objectIdentifiers.isEmpty) {
