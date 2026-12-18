@@ -6,6 +6,7 @@ import '../auth/auth_repository.dart';
 import 'network_topology_repository.dart';
 import 'network_device_monitor.dart';
 import 'network_links_screen.dart';
+import 'network_subnet_discovery.dart';
 
 class NetworkTopologyScreen extends StatefulWidget {
   const NetworkTopologyScreen({super.key, required this.actor});
@@ -18,9 +19,12 @@ class NetworkTopologyScreen extends StatefulWidget {
 class _NetworkTopologyScreenState extends State<NetworkTopologyScreen> {
   final _repository = NetworkTopologyRepository();
   final _monitor = NetworkDeviceMonitor();
+  final _subnetController = TextEditingController();
+  final _discovery = NetworkSubnetDiscovery();
   final Map<String, DeviceMonitorResult> _monitorResults = {};
   Timer? _monitorTimer;
   bool _monitoring = false;
+  bool _discovering = false;
   DateTime? _lastMonitorAt;
   late Future<List<Map<String, Object?>>> _devices;
 
@@ -54,6 +58,7 @@ class _NetworkTopologyScreenState extends State<NetworkTopologyScreen> {
   @override
   void dispose() {
     _monitorTimer?.cancel();
+    _subnetController.dispose();
     super.dispose();
   }
 
@@ -76,6 +81,29 @@ class _NetworkTopologyScreenState extends State<NetworkTopologyScreen> {
       if (!silent && mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('تعذرت مراقبة الأجهزة: $error')));
     } finally {
       if (mounted) setState(() => _monitoring = false);
+    }
+  }
+
+  Future<void> _discoverSubnet() async {
+    if (!_canConfigure || _discovering) return;
+    setState(() => _discovering = true);
+    try {
+      final report = await _discovery.discover(
+        actor: widget.actor, cidr: _subnetController.text,
+      );
+      if (!mounted) return;
+      setState(_reload);
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text('اكتمل فحص \${report.scannedAddresses} عنواناً؛ '
+          'عُثر على \${report.discovered.length} جهاز يستجيب، '
+          'وتم تحديث \${report.updatedExisting} جهاز مسجل.'),
+      ));
+    } catch (error) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('تعذر اكتشاف الشبكة: $error')),
+      );
+    } finally {
+      if (mounted) setState(() => _discovering = false);
     }
   }
 
@@ -191,6 +219,43 @@ class _NetworkTopologyScreenState extends State<NetworkTopologyScreen> {
     model.dispose();
   }
 
+  Widget _discoveryCard() => Card(
+    child: Padding(
+      padding: const EdgeInsets.all(12),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text('اكتشاف الأجهزة داخل نطاق محدد',
+          style: Theme.of(context).textTheme.titleMedium),
+        const SizedBox(height: 6),
+        const Text('أدخل نطاق IPv4 المحلي الذي تملكه أو تديره، مثل 192.168.1.0/24. '
+          'يقتصر الفحص على /24 إلى /30 ومنافذ الإدارة المعروفة.'),
+        const SizedBox(height: 8),
+        TextField(
+          controller: _subnetController,
+          keyboardType: TextInputType.url,
+          decoration: const InputDecoration(
+            labelText: 'نطاق الشبكة CIDR',
+            hintText: '192.168.1.0/24',
+            border: OutlineInputBorder(),
+          ),
+        ),
+        const SizedBox(height: 8),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: FilledButton.icon(
+            onPressed: _discovering ? null : _discoverSubnet,
+            icon: _discovering
+              ? const SizedBox(width: 16, height: 16,
+                  child: CircularProgressIndicator(strokeWidth: 2))
+              : const Icon(Icons.travel_explore),
+            label: Text(_discovering ? 'جارٍ اكتشاف الأجهزة...' : 'ابدأ الاكتشاف'),
+          ),
+        ),
+        const Text('الاكتشاف يثبت استجابة منفذ TCP فقط؛ ولا يستنتج الشركة أو الموديل أو MAC أو قوة الإشارة.',
+          style: TextStyle(fontSize: 12)),
+      ]),
+    ),
+  );
+
   String _statusLabel(Object? status) {
     switch (status) {
       case 'online':
@@ -224,6 +289,10 @@ class _NetworkTopologyScreenState extends State<NetworkTopologyScreen> {
               SizedBox(height: 12),
               Center(child: Text('لا توجد أجهزة مسجلة بعد.')),
               Center(child: Text('أضف الراوتر أو نفّذ اكتشاف الشبكة أولاً.')),
+              if (_canConfigure) Padding(
+                padding: const EdgeInsets.all(16),
+                child: _discoveryCard(),
+              ),
             ]),
           );
           final byKey = {for (final d in devices) d['stable_key'] as String: d};
@@ -232,6 +301,7 @@ class _NetworkTopologyScreenState extends State<NetworkTopologyScreen> {
             child: ListView(
               padding: const EdgeInsets.all(12),
               children: [
+                if (_canConfigure) _discoveryCard(),
                 Card(child: Padding(
                   padding: const EdgeInsets.all(12),
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text('عدد الأجهزة المسجلة: ${devices.length}'), const SizedBox(height: 4), const Text('المراقبة تفحص منافذ الإدارة المسجلة كل 60 ثانية أثناء بقاء هذه الشاشة مفتوحة.'), if (_lastMonitorAt != null) Text('آخر فحص: ${_lastMonitorAt!.toLocal()}'), const SizedBox(height: 8), OutlinedButton.icon(onPressed: _monitoring ? null : () => _runMonitor(), icon: const Icon(Icons.radar), label: Text(_monitoring ? 'جارٍ فحص الأجهزة...' : 'فحص الأجهزة الآن'))]),
