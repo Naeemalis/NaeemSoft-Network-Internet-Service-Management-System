@@ -25,6 +25,7 @@ class _NetworkTopologyScreenState extends State<NetworkTopologyScreen> {
   Timer? _monitorTimer;
   bool _monitoring = false;
   bool _discovering = false;
+  NetworkDiscoveryReport? _lastDiscoveryReport;
   DateTime? _lastMonitorAt;
   late Future<List<Map<String, Object?>>> _devices;
 
@@ -92,7 +93,10 @@ class _NetworkTopologyScreenState extends State<NetworkTopologyScreen> {
         actor: widget.actor, cidr: _subnetController.text,
       );
       if (!mounted) return;
-      setState(_reload);
+      setState(() {
+        _lastDiscoveryReport = report;
+        _reload();
+      });
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
         content: Text('اكتمل فحص ${report.scannedAddresses} عنواناً؛ '
           'عُثر على ${report.discovered.length} جهاز يستجيب، '
@@ -252,6 +256,17 @@ class _NetworkTopologyScreenState extends State<NetworkTopologyScreen> {
         ),
         const Text('الاكتشاف يثبت استجابة منفذ TCP فقط؛ ولا يستنتج الشركة أو الموديل أو MAC أو قوة الإشارة.',
           style: TextStyle(fontSize: 12)),
+        if (_lastDiscoveryReport != null) ...[
+          const Divider(),
+          Text('نتيجة آخر اكتشاف: ${_lastDiscoveryReport!.discovered.length} جهاز مستجيب من ${_lastDiscoveryReport!.scannedAddresses} عنواناً'),
+          ..._lastDiscoveryReport!.discovered.map((endpoint) => ListTile(
+            dense: true,
+            contentPadding: EdgeInsets.zero,
+            leading: const Icon(Icons.router_outlined),
+            title: Text(endpoint.address),
+            subtitle: Text('منفذ TCP المستجيب: ${endpoint.openPorts.join(', ')} · زمن الاستجابة: ${endpoint.latencyMs.toStringAsFixed(1)} ms'),
+          )),
+        ],
       ]),
     ),
   );
