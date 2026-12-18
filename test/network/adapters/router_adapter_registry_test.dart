@@ -57,47 +57,8 @@ class _FakeRouterAdapter implements RouterVoucherAdapter {
         observedAt: DateTime.utc(2026),
       );
 
-  test('registered model rejects an adapter claiming a different vendor', () async {
-    final registry = RouterAdapterRegistry(
-      registrations: [
-        RouterAdapterRegistration(
-          vendor: 'Example',
-          model: 'Model A',
-          firmwareIdentifiers: {'1.2.3'},
-          create: ({required deviceId}) => _FakeRouterAdapter(),
-        ),
-      ],
-    );
-    final assessment = await registry.assessRegistered(
-      adapter: _FakeRouterAdapter(vendorName: 'OtherVendor'),
-      vendor: 'Example',
-      model: 'Model A',
-      authenticationMethod: 'hotspot',
-    );
-    expect(assessment.compatible, isFalse);
-    expect(
-      assessment.reasons,
-      contains('الشركة التي يعلنها الموصل لا تطابق الشركة المسجلة للموديل.'),
-    );
-  });
-
-  test('registration rejects blank firmware identifiers', () {
-    expect(
-      () => RouterAdapterRegistry(
-        registrations: [
-          RouterAdapterRegistration(
-            vendor: 'Example',
-            model: 'Model A',
-            firmwareIdentifiers: {'   '},
-            create: ({required deviceId}) => _FakeRouterAdapter(),
-          ),
-        ],
-      ),
-      throwsArgumentError,
-    );
-  });
-
 }
+
 
 void main() {
   test('unknown model is not silently assigned a generic driver', () {
@@ -179,5 +140,45 @@ void main() {
       authenticationMethod: 'hotspot',
     );
     expect(assessment.compatible, isTrue);
+  });
+
+  test('registered model rejects an adapter claiming a different vendor', () async {
+    final registry = RouterAdapterRegistry(
+      registrations: [
+        RouterAdapterRegistration(
+          vendor: 'Example',
+          model: 'Model A',
+          firmwareIdentifiers: {'1.2.3'},
+          create: ({required deviceId}) => _FakeRouterAdapter(),
+        ),
+      ],
+    );
+    final assessment = await registry.assessRegistered(
+      adapter: _FakeRouterAdapter(vendorName: 'OtherVendor'),
+      vendor: 'Example',
+      model: 'Model A',
+      authenticationMethod: 'hotspot',
+    );
+    expect(assessment.compatible, isFalse);
+    expect(
+      assessment.reasons,
+      contains('الشركة التي يعلنها الموصل لا تطابق الشركة المسجلة للموديل.'),
+    );
+  });
+
+  test('registration rejects blank firmware identifiers', () {
+    expect(
+      () => RouterAdapterRegistry(
+        registrations: [
+          RouterAdapterRegistration(
+            vendor: 'Example',
+            model: 'Model A',
+            firmwareIdentifiers: {'   '},
+            create: ({required deviceId}) => _FakeRouterAdapter(),
+          ),
+        ],
+      ),
+      throwsArgumentError,
+    );
   });
 }
