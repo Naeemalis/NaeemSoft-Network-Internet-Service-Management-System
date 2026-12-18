@@ -22,7 +22,7 @@ class NetworkLinkMonitor {
     for (final link in links) {
       final probe = registry.resolve(link.probeProtocol);
       if (probe == null) {
-        unsupported.add('\${link.stableKey}: لا يوجد مجس مدعوم للبروتوكول \${link.probeProtocol}.');
+        unsupported.add(link.stableKey + ': لا يوجد مجس مدعوم للبروتوكول ' + link.probeProtocol + '.');
         continue;
       }
       try {
@@ -33,7 +33,7 @@ class NetworkLinkMonitor {
         await repository.saveSnapshot(actor, snapshot);
         checked.add(snapshot);
       } catch (error) {
-        unsupported.add('\${link.stableKey}: تعذر تنفيذ المجس: $error');
+        unsupported.add(link.stableKey + ': تعذر تنفيذ المجس: $error');
       }
     }
     return NetworkLinkMonitorReport(
