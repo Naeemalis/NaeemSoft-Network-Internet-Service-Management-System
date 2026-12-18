@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:math' as math;
 
 import 'package:sqflite/sqflite.dart';
 
@@ -58,7 +59,8 @@ class SyncQueueRepository {
       throw ArgumentError('بيانات حدث المزامنة غير صحيحة.');
     }
     final now = DateTime.now().toUtc();
-    final eventId = 'evt_${now.microsecondsSinceEpoch}_${entityType.hashCode.abs()}';
+    final random = math.Random.secure();
+    final eventId = 'evt_${List<int>.generate(16, (_) => random.nextInt(256)).map((b) => b.toRadixString(16).padLeft(2, '0')).join()}';
     final db = await _database.database;
     await db.insert('sync_outbox', {
       'event_id': eventId,
