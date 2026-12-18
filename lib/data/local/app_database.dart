@@ -202,6 +202,7 @@ class AppDatabase {
     )''');
     await db.execute('CREATE INDEX idx_vouchers_distributor_status ON vouchers(distributor_id, status, package_id)');
     await db.execute('CREATE INDEX idx_vouchers_request ON vouchers(request_id)');
+    await db.execute('CREATE INDEX idx_vouchers_router_status ON vouchers(router_stable_key, enforcement_status)');
 
     await db.execute('''CREATE TABLE network_settings (
       setting_key TEXT PRIMARY KEY, setting_value TEXT NOT NULL, updated_at TEXT NOT NULL
