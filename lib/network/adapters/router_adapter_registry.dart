@@ -96,9 +96,23 @@ class RouterAdapterRegistry {
         'لا يوجد موصل مجرّب ومسجل لهذه الشركة والموديل.',
       );
     }
-    return RouterAdapterResolution.supported(
-      registration.create(deviceId: deviceId),
-    );
+    if (deviceId.trim().isEmpty) {
+      return const RouterAdapterResolution.unsupported(
+        'معرّف جهاز الراوتر فارغ؛ لا يمكن إنشاء موصل مرتبط بجهاز محدد.',
+      );
+    }
+    final adapter = registration.create(deviceId: deviceId);
+    if (_normalize(adapter.vendor) != _normalize(registration.vendor)) {
+      return const RouterAdapterResolution.unsupported(
+        'الموصل الذي تم إنشاؤه يعلن شركة مختلفة عن الشركة المسجلة.',
+      );
+    }
+    if (adapter.deviceId != deviceId) {
+      return const RouterAdapterResolution.unsupported(
+        'الموصل الذي تم إنشاؤه لا يرتبط بمعرّف جهاز الراوتر المطلوب.',
+      );
+    }
+    return RouterAdapterResolution.supported(adapter);
   }
 
   Future<RouterCapabilityAssessment> assessRegistered({
