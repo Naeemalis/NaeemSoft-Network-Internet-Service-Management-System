@@ -150,13 +150,40 @@ class VoucherLifecycleService {
     if (snapshot.observedAt.isAfter(DateTime.now().toUtc().add(const Duration(minutes: 1)))) {
       throw StateError('وقت قراءة الراوتر غير صالح.');
     }
-    final usedBytes = (snapshot.downloadBytes ?? 0) + (snapshot.uploadBytes ?? 0);
-    final usedSeconds = snapshot.remainingSeconds == null
-        ? (card['used_seconds'] as int)
-        : ((card['duration_minutes'] as int) * 60 - snapshot.remainingSeconds!)
-            .clamp(0, (card['duration_minutes'] as int) * 60);
     final dataLimit = (card['data_mb'] as int) * 1024 * 1024;
     final timeLimit = (card['duration_minutes'] as int) * 60;
+    final previousBytes = card['used_bytes'] as int;
+    final previousSeconds = card['used_seconds'] as int;
+
+    // Some router APIs expose cumulative RX/TX counters, others expose only
+    // remaining quota. Preserve the last confirmed value when a field is
+    // absent; treating null as zero could silently reset usage and extend a
+    // customer's paid allowance.
+    final hasCumulativeBytes =
+        snapshot.downloadBytes != null || snapshot.uploadBytes != null;
+    if ((snapshot.downloadBytes ?? 0) < 0 ||
+        (snapshot.uploadBytes ?? 0) < 0 ||
+        (snapshot.remainingBytes ?? 0) < 0 ||
+        (snapshot.remainingSeconds ?? 0) < 0) {
+      throw StateError('أعاد الراوتر عدادات استخدام سالبة؛ أُوقفت المزامنة الآلية.');
+    }
+    if (!hasCumulativeBytes && snapshot.remainingBytes == null &&
+        snapshot.remainingSeconds == null) {
+      throw StateError('لم يُرجع الراوتر أي عداد استخدام موثوق؛ لم تتغير حالة الكرت.');
+    }
+    final reportedBytes = hasCumulativeBytes
+        ? (snapshot.downloadBytes ?? 0) + (snapshot.uploadBytes ?? 0)
+        : snapshot.remainingBytes == null
+            ? previousBytes
+            : (dataLimit - snapshot.remainingBytes!).clamp(0, dataLimit);
+    // Usage is monotonic: stale router snapshots must never refund quota.
+    final usedBytes = reportedBytes > previousBytes ? reportedBytes : previousBytes;
+    final reportedSeconds = snapshot.remainingSeconds == null
+        ? previousSeconds
+        : (timeLimit - snapshot.remainingSeconds!).clamp(0, timeLimit);
+    final usedSeconds = reportedSeconds > previousSeconds
+        ? reportedSeconds
+        : previousSeconds;
     final expiry = DateTime.parse(card['expires_at'] as String);
     final exhausted = usedBytes >= dataLimit || usedSeconds >= timeLimit ||
         !DateTime.now().toUtc().isBefore(expiry);
