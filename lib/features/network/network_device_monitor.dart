@@ -1,8 +1,6 @@
 import 'dart:async';
 import 'dart:io';
 
-import 'package:sqflite/sqflite.dart';
-
 import '../../data/local/app_database.dart';
 import '../auth/auth_repository.dart';
 
