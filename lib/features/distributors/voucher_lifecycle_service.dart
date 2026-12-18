@@ -153,11 +153,10 @@ class VoucherLifecycleService {
       throw StateError('وقت قراءة الراوتر غير صالح.');
     }
     final usedBytes = (snapshot.downloadBytes ?? 0) + (snapshot.uploadBytes ?? 0);
-    final usedSeconds = (card['used_seconds'] as int) +
-        (snapshot.remainingSeconds == null
-          ? 0
-          : ((card['duration_minutes'] as int) * 60 -
-              snapshot.remainingSeconds!).clamp(0, (card['duration_minutes'] as int) * 60));
+    final usedSeconds = snapshot.remainingSeconds == null
+        ? (card['used_seconds'] as int)
+        : ((card['duration_minutes'] as int) * 60 - snapshot.remainingSeconds!)
+            .clamp(0, (card['duration_minutes'] as int) * 60);
     final dataLimit = (card['data_mb'] as int) * 1024 * 1024;
     final timeLimit = (card['duration_minutes'] as int) * 60;
     final expiry = DateTime.parse(card['expires_at'] as String);
