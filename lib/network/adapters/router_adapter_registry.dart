@@ -71,7 +71,12 @@ class RouterAdapterRegistry {
     if (_registrations.containsKey(key)) {
       throw StateError('يوجد موصل مسجل مسبقاً لهذا الموديل.');
     }
-    _registrations[key] = registration;
+    _registrations[key] = RouterAdapterRegistration(
+      vendor: registration.vendor.trim(),
+      model: registration.model.trim(),
+      firmwareIdentifiers: registration.firmwareIdentifiers.map(_normalize).toSet(),
+      create: registration.create,
+    );
   }
 
   RouterAdapterResolution resolve({
