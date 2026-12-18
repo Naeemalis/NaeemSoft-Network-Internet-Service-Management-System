@@ -12,7 +12,7 @@ class AppDatabase {
     final root = await getDatabasesPath();
     _database = await openDatabase(
       p.join(root, 'naeemsoft_network.db'),
-      version: 7,
+      version: 8,
       onConfigure: (db) async => db.execute('PRAGMA foreign_keys = ON'),
       onCreate: _createSchema,
       onUpgrade: _upgradeSchema,
@@ -242,6 +242,27 @@ class AppDatabase {
       details_json TEXT, occurred_at TEXT NOT NULL,
       FOREIGN KEY(actor_user_id) REFERENCES users(id)
     )''');
+    await db.execute('''CREATE TABLE network_links (
+      id INTEGER PRIMARY KEY AUTOINCREMENT, stable_key TEXT NOT NULL UNIQUE,
+      source_device_key TEXT NOT NULL, target_device_key TEXT NOT NULL,
+      link_type TEXT NOT NULL, probe_protocol TEXT NOT NULL DEFAULT 'tcp',
+      management_address TEXT, interface_name TEXT, status TEXT NOT NULL DEFAULT 'unknown',
+      last_probe_at TEXT, last_seen_at TEXT, created_at TEXT NOT NULL, updated_at TEXT NOT NULL,
+      FOREIGN KEY(source_device_key) REFERENCES network_devices(stable_key),
+      FOREIGN KEY(target_device_key) REFERENCES network_devices(stable_key),
+      CHECK(source_device_key <> target_device_key)
+    )''');
+    await db.execute('CREATE INDEX idx_network_links_endpoints ON network_links(source_device_key, target_device_key)');
+    await db.execute('''CREATE TABLE network_link_samples (
+      id INTEGER PRIMARY KEY AUTOINCREMENT, link_stable_key TEXT NOT NULL,
+      observed_at TEXT NOT NULL, reachable INTEGER NOT NULL, latency_ms REAL,
+      packet_loss_percent REAL, jitter_ms REAL, rssi_dbm REAL, snr_db REAL,
+      tx_rate_bps INTEGER, rx_rate_bps INTEGER, tx_bytes INTEGER, rx_bytes INTEGER,
+      interface_state TEXT, detail TEXT,
+      FOREIGN KEY(link_stable_key) REFERENCES network_links(stable_key) ON DELETE CASCADE
+    )''');
+    await db.execute('CREATE INDEX idx_link_samples_history ON network_link_samples(link_stable_key, observed_at)');
+
     await db.execute('CREATE INDEX idx_devices_parent ON network_devices(parent_stable_key)');
     await db.execute('CREATE INDEX idx_audit_occurred ON audit_log(occurred_at)');
 
@@ -458,6 +479,28 @@ class AppDatabase {
       await db.execute("ALTER TABLE vouchers ADD COLUMN last_usage_at TEXT");
       await db.execute("ALTER TABLE vouchers ADD COLUMN enforcement_status TEXT NOT NULL DEFAULT 'not_provisioned'");
       await db.execute('CREATE INDEX idx_vouchers_router_status ON vouchers(router_stable_key, enforcement_status)');
+    }
+    if (oldVersion < 8) {
+    await db.execute('''CREATE TABLE network_links (
+      id INTEGER PRIMARY KEY AUTOINCREMENT, stable_key TEXT NOT NULL UNIQUE,
+      source_device_key TEXT NOT NULL, target_device_key TEXT NOT NULL,
+      link_type TEXT NOT NULL, probe_protocol TEXT NOT NULL DEFAULT 'tcp',
+      management_address TEXT, interface_name TEXT, status TEXT NOT NULL DEFAULT 'unknown',
+      last_probe_at TEXT, last_seen_at TEXT, created_at TEXT NOT NULL, updated_at TEXT NOT NULL,
+      FOREIGN KEY(source_device_key) REFERENCES network_devices(stable_key),
+      FOREIGN KEY(target_device_key) REFERENCES network_devices(stable_key),
+      CHECK(source_device_key <> target_device_key)
+    )''');
+    await db.execute('CREATE INDEX idx_network_links_endpoints ON network_links(source_device_key, target_device_key)');
+    await db.execute('''CREATE TABLE network_link_samples (
+      id INTEGER PRIMARY KEY AUTOINCREMENT, link_stable_key TEXT NOT NULL,
+      observed_at TEXT NOT NULL, reachable INTEGER NOT NULL, latency_ms REAL,
+      packet_loss_percent REAL, jitter_ms REAL, rssi_dbm REAL, snr_db REAL,
+      tx_rate_bps INTEGER, rx_rate_bps INTEGER, tx_bytes INTEGER, rx_bytes INTEGER,
+      interface_state TEXT, detail TEXT,
+      FOREIGN KEY(link_stable_key) REFERENCES network_links(stable_key) ON DELETE CASCADE
+    )''');
+    await db.execute('CREATE INDEX idx_link_samples_history ON network_link_samples(link_stable_key, observed_at)');
     }
   }
 }
