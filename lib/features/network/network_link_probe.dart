@@ -1,4 +1,3 @@
-import 'dart:async';
 class NetworkLink {
   const NetworkLink({required this.stableKey, required this.sourceDeviceKey,
     required this.targetDeviceKey, required this.linkType, required this.probeProtocol,
