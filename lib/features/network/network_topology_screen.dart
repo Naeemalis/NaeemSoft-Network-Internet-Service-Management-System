@@ -1,7 +1,10 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../auth/auth_repository.dart';
 import 'network_topology_repository.dart';
+import 'network_device_monitor.dart';
 
 class NetworkTopologyScreen extends StatefulWidget {
   const NetworkTopologyScreen({super.key, required this.actor});
@@ -13,6 +16,11 @@ class NetworkTopologyScreen extends StatefulWidget {
 
 class _NetworkTopologyScreenState extends State<NetworkTopologyScreen> {
   final _repository = NetworkTopologyRepository();
+  final _monitor = NetworkDeviceMonitor();
+  final Map<String, DeviceMonitorResult> _monitorResults = {};
+  Timer? _monitorTimer;
+  bool _monitoring = false;
+  DateTime? _lastMonitorAt;
   late Future<List<Map<String, Object?>>> _devices;
 
   static const _types = <String, String>{
@@ -34,6 +42,37 @@ class _NetworkTopologyScreenState extends State<NetworkTopologyScreen> {
   void initState() {
     super.initState();
     _reload();
+    _monitorTimer = Timer.periodic(const Duration(seconds: 60), (_) {
+      if (mounted && !_monitoring) _runMonitor(silent: true);
+    });
+  }
+
+  @override
+  void dispose() {
+    _monitorTimer?.cancel();
+    super.dispose();
+  }
+
+  Future<void> _runMonitor({bool silent = false}) async {
+    if (_monitoring) return;
+    setState(() => _monitoring = true);
+    try {
+      final results = await _monitor.checkAll(widget.actor);
+      if (!mounted) return;
+      setState(() {
+        _monitorResults..clear()..addEntries(results.map((r) => MapEntry(r.stableKey, r)));
+        _lastMonitorAt = DateTime.now();
+        _reload();
+      });
+      if (!silent && mounted) {
+        final reachable = results.where((r) => r.reachable).length;
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('اكتمل الفحص: $reachable من ${results.length} جهاز يستجيب من هذا الهاتف.')));
+      }
+    } catch (error) {
+      if (!silent && mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('تعذرت مراقبة الأجهزة: $error')));
+    } finally {
+      if (mounted) setState(() => _monitoring = false);
+    }
   }
 
   void _reload() => _devices = _repository.listDevices(widget.actor);
@@ -160,7 +199,7 @@ class _NetworkTopologyScreenState extends State<NetworkTopologyScreen> {
   Widget build(BuildContext context) => Directionality(
     textDirection: TextDirection.rtl,
     child: Scaffold(
-      appBar: AppBar(title: const Text('طوبولوجيا الشبكة')),
+      appBar: AppBar(title: const Text('طوبولوجيا الشبكة'), actions: [IconButton(tooltip: 'فحص الأجهزة الآن', onPressed: _monitoring ? null : () => _runMonitor(), icon: _monitoring ? const Padding(padding: EdgeInsets.all(12), child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.monitor_heart_outlined))]),
       body: FutureBuilder<List<Map<String, Object?>>>(
         future: _devices,
         builder: (context, snapshot) {
@@ -189,8 +228,7 @@ class _NetworkTopologyScreenState extends State<NetworkTopologyScreen> {
               children: [
                 Card(child: Padding(
                   padding: const EdgeInsets.all(12),
-                  child: Text('عدد الأجهزة المسجلة: ${devices.length}\n'
-                    'عيّن الجهاز الأعلى لكل جهاز لبناء مسار الشبكة من المصدر إلى نقاط الوصول والعملاء.'),
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text('عدد الأجهزة المسجلة: ${devices.length}'), const SizedBox(height: 4), const Text('المراقبة تفحص منافذ الإدارة المسجلة كل 60 ثانية أثناء بقاء هذه الشاشة مفتوحة.'), if (_lastMonitorAt != null) Text('آخر فحص: ${_lastMonitorAt!.toLocal()}'), const SizedBox(height: 8), OutlinedButton.icon(onPressed: _monitoring ? null : () => _runMonitor(), icon: const Icon(Icons.radar), label: Text(_monitoring ? 'جارٍ فحص الأجهزة...' : 'فحص الأجهزة الآن'))]),
                 )),
                 ...devices.map((device) {
                   final key = device['stable_key'] as String;
@@ -223,7 +261,9 @@ class _NetworkTopologyScreenState extends State<NetworkTopologyScreen> {
                         Text('الجهاز الأعلى: $parentName'),
                         Text('عنوان الإدارة: ${address?.isNotEmpty == true ? address : 'غير مسجل'}'),
                         if (mac?.isNotEmpty == true) Text('MAC: $mac'),
-                        Text('الحالة: ${_statusLabel(device['status'])}'),
+                        Text('الحالة: ${_monitorResults.containsKey(key) ? (_monitorResults[key]!.reachable ? 'يستجيب الآن' : 'لا يستجيب من هذا الهاتف') : _statusLabel(device['status'])}'),
+                        if (_monitorResults[key]?.latencyMs != null) Text('زمن الاستجابة: ${_monitorResults[key]!.latencyMs} ms · المنفذ: ${_monitorResults[key]!.respondingPort}'),
+                        if (_monitorResults[key]?.detail != null) Text(_monitorResults[key]!.detail!),
                         Text('آخر ظهور: ${lastSeen ?? 'لم يسجل'}'),
                         Text('طريقة التسجيل: ${device['discovery_method'] ?? 'غير محددة'}'),
                       ]),
