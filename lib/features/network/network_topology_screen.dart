@@ -45,6 +45,9 @@ class _NetworkTopologyScreenState extends State<NetworkTopologyScreen> {
     _monitorTimer = Timer.periodic(const Duration(seconds: 60), (_) {
       if (mounted && !_monitoring) _runMonitor(silent: true);
     });
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _runMonitor(silent: true);
+    });
   }
 
   @override
@@ -189,8 +192,10 @@ class _NetworkTopologyScreenState extends State<NetworkTopologyScreen> {
 
   String _statusLabel(Object? status) {
     switch (status) {
-      case 'online': return 'متصل حسب آخر تحديث مسجل';
-      case 'offline': return 'غير متصل حسب آخر تحديث مسجل';
+      case 'online':
+      case 'reachable': return 'يستجيب حسب آخر فحص';
+      case 'offline':
+      case 'unreachable': return 'لا يستجيب حسب آخر فحص';
       default: return 'غير معروف — لم يتم التحقق من الاتصال';
     }
   }
