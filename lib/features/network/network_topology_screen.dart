@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../auth/auth_repository.dart';
 import 'network_topology_repository.dart';
 import 'network_device_monitor.dart';
+import 'network_links_screen.dart';
 
 class NetworkTopologyScreen extends StatefulWidget {
   const NetworkTopologyScreen({super.key, required this.actor});
@@ -204,7 +205,7 @@ class _NetworkTopologyScreenState extends State<NetworkTopologyScreen> {
   Widget build(BuildContext context) => Directionality(
     textDirection: TextDirection.rtl,
     child: Scaffold(
-      appBar: AppBar(title: const Text('طوبولوجيا الشبكة'), actions: [IconButton(tooltip: 'فحص الأجهزة الآن', onPressed: _monitoring ? null : () => _runMonitor(), icon: _monitoring ? const Padding(padding: EdgeInsets.all(12), child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.monitor_heart_outlined))]),
+      appBar: AppBar(title: const Text('طوبولوجيا الشبكة'), actions: [IconButton(tooltip: 'خطوط الربط', onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => NetworkLinksScreen(actor: widget.actor))), icon: const Icon(Icons.compare_arrows)), IconButton(tooltip: 'فحص الأجهزة الآن', onPressed: _monitoring ? null : () => _runMonitor(), icon: _monitoring ? const Padding(padding: EdgeInsets.all(12), child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.monitor_heart_outlined))]),
       body: FutureBuilder<List<Map<String, Object?>>>(
         future: _devices,
         builder: (context, snapshot) {
