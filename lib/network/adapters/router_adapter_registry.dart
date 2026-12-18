@@ -60,9 +60,14 @@ class RouterAdapterRegistry {
   final Map<String, RouterAdapterRegistration> _registrations = {};
 
   void register(RouterAdapterRegistration registration) {
+    final normalizedFirmware = registration.firmwareIdentifiers
+        .map(_normalize)
+        .where((identifier) => identifier.isNotEmpty)
+        .toSet();
     if (registration.vendor.trim().isEmpty ||
         registration.model.trim().isEmpty ||
-        registration.firmwareIdentifiers.isEmpty) {
+        normalizedFirmware.isEmpty ||
+        normalizedFirmware.length != registration.firmwareIdentifiers.length) {
       throw ArgumentError(
         'يجب تحديد الشركة والموديل وإصدارات Firmware المدعومة صراحةً.',
       );
@@ -74,7 +79,7 @@ class RouterAdapterRegistry {
     _registrations[key] = RouterAdapterRegistration(
       vendor: registration.vendor.trim(),
       model: registration.model.trim(),
-      firmwareIdentifiers: registration.firmwareIdentifiers.map(_normalize).toSet(),
+      firmwareIdentifiers: Set.unmodifiable(normalizedFirmware),
       create: registration.create,
     );
   }
@@ -108,9 +113,14 @@ class RouterAdapterRegistry {
     final reasons = <String>[];
     if (registration == null) {
       reasons.add('الموديل غير مسجل ضمن الموصلات المدعومة.');
-    } else if (!registration.firmwareIdentifiers
+    } else {
+      if (_normalize(adapter.vendor) != _normalize(registration.vendor)) {
+        reasons.add('الشركة التي يعلنها الموصل لا تطابق الشركة المسجلة للموديل.');
+      }
+      if (!registration.firmwareIdentifiers
         .contains(_normalize(capabilities.firmware))) {
-      reasons.add('إصدار Firmware غير مدعوم لهذا الموديل.');
+        reasons.add('إصدار Firmware غير مدعوم لهذا الموديل.');
+      }
     }
     _validateCapabilities(capabilities, authenticationMethod, reasons);
     return RouterCapabilityAssessment(
