@@ -26,14 +26,20 @@ class NetworkLinkRepository {
       where: 'stable_key IN (?, ?)', whereArgs: [link.sourceDeviceKey, link.targetDeviceKey]);
     if (devices.length != 2) throw StateError('يجب تسجيل جهازي طرفي خط الربط أولاً.');
     final now = DateTime.now().toUtc().toIso8601String();
-    await db.insert('network_links', {
+    final linkValues = <String, Object?>{
       'stable_key': link.stableKey.trim(), 'source_device_key': link.sourceDeviceKey,
       'target_device_key': link.targetDeviceKey, 'link_type': link.linkType.trim(),
       'probe_protocol': link.probeProtocol.trim().toLowerCase(),
       'management_address': link.managementAddress?.trim(),
-      'interface_name': link.interfaceName?.trim(), 'status': 'unknown',
-      'created_at': now, 'updated_at': now,
-    }, conflictAlgorithm: ConflictAlgorithm.replace);
+      'interface_name': link.interfaceName?.trim(), 'updated_at': now,
+    };
+    final existing = await db.update('network_links', linkValues,
+        where: 'stable_key=?', whereArgs: [link.stableKey.trim()]);
+    if (existing == 0) {
+      linkValues['created_at'] = now;
+      linkValues['status'] = 'unknown';
+      await db.insert('network_links', linkValues);
+    }
     await db.insert('audit_log', {
       'actor_user_id': actor.id, 'action_key': 'network.link.saved',
       'target_type': 'network_link', 'target_id': link.stableKey,
