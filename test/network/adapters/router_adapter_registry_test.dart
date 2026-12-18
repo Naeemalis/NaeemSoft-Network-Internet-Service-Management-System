@@ -60,6 +60,26 @@ class _FakeRouterAdapter implements RouterVoucherAdapter {
         remainingSeconds: 60,
         observedAt: DateTime.utc(2026),
       );
+  test('firmware identifiers are matched without case sensitivity', () async {
+    final registry = RouterAdapterRegistry(
+      registrations: [
+        RouterAdapterRegistration(
+          vendor: 'Example',
+          model: 'Model A',
+          firmwareIdentifiers: {'V1.2.3'},
+          create: ({required deviceId}) => _FakeRouterAdapter(),
+        ),
+      ],
+    );
+    final assessment = await registry.assessRegistered(
+      adapter: _FakeRouterAdapter(),
+      vendor: 'EXAMPLE',
+      model: 'model a',
+      authenticationMethod: 'hotspot',
+    );
+    expect(assessment.compatible, isTrue);
+  });
+
 }
 
 void main() {
