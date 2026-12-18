@@ -88,6 +88,9 @@ class NetworkLinkRepository {
     probeProtocol: row['probe_protocol'] as String,
     managementAddress: row['management_address'] as String?,
     interfaceName: row['interface_name'] as String?,
+    status: row['status'] as String? ?? 'unknown',
+    lastProbeAt: row['last_probe_at'] as String?,
+    lastSeenAt: row['last_seen_at'] as String?,
   );
 
   void _requireView(AuthenticatedUser actor) {
