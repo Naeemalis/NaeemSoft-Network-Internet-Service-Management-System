@@ -8,6 +8,7 @@ import '../distributors/distributor_management_screen.dart';
 import '../distributors/distributor_portal_screen.dart';
 import '../network/router_profiles_screen.dart';
 import '../network/network_discovery_screen.dart';
+import '../network/network_topology_screen.dart';
 
 class ManagementHomeScreen extends StatelessWidget {
   const ManagementHomeScreen({super.key,required this.user});
@@ -70,6 +71,16 @@ class ManagementHomeScreen extends StatelessWidget {
               trailing:const Icon(Icons.chevron_left),
               onTap:() => Navigator.of(context).push(
                 MaterialPageRoute(builder:(_) => NetworkDiscoveryScreen(actor:user)),
+              ),
+            )),
+          if (isManager && (user.can('network.devices.configure') || user.can('network.devices.view')))
+            Card(child:ListTile(
+              leading:const Icon(Icons.device_hub_outlined),
+              title:const Text('طوبولوجيا الشبكة'),
+              subtitle:const Text('عرض الأجهزة وربط الراوتر والجسور ونقاط الوصول والأجهزة التابعة'),
+              trailing:const Icon(Icons.chevron_left),
+              onTap:() => Navigator.of(context).push(
+                MaterialPageRoute(builder:(_) => NetworkTopologyScreen(actor:user)),
               ),
             )),
           if (isManager && (user.can('network.devices.configure') || user.can('network.devices.view')))
