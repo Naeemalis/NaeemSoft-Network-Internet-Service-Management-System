@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import '../auth/auth_repository.dart';
 import 'network_link_probe.dart';
 import 'network_link_repository.dart';
+import 'network_link_monitor.dart';
+import 'tcp_network_link_probe.dart';
 import 'network_topology_repository.dart';
 
 class NetworkLinksScreen extends StatefulWidget {
@@ -17,6 +19,7 @@ class _NetworkLinksScreenState extends State<NetworkLinksScreen> {
   late Future<List<NetworkLink>> _linkFuture;
   late Future<List<Map<String, Object?>>> _deviceFuture;
   bool _saving = false;
+  bool _monitoring = false;
 
   bool get _canConfigure => widget.actor.roleKey == 'system_manager' &&
       widget.actor.can('network.devices.configure');
@@ -30,6 +33,29 @@ class _NetworkLinksScreenState extends State<NetworkLinksScreen> {
   void _reload() {
     _linkFuture = _links.listLinks(widget.actor);
     _deviceFuture = _devices.listDevices(widget.actor);
+  }
+
+  Future<void> _inspectLinks() async {
+    if (_monitoring) return;
+    setState(() => _monitoring = true);
+    try {
+      final monitor = NetworkLinkMonitor(
+        repository: _links,
+        registry: NetworkLinkProbeRegistry(
+          probes: const [TcpManagementLinkProbe()],
+        ),
+      );
+      final report = await monitor.inspectAll(widget.actor);
+      if (!mounted) return;
+      setState(_reload);
+      final message = 'تم فحص ${report.checked.length} خط، والموصلات غير المتاحة: ${report.unsupported.length}.';
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+    } catch (error) {
+      if (mounted) ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text('تعذر فحص خطوط الربط: $error')));
+    } finally {
+      if (mounted) setState(() => _monitoring = false);
+    }
   }
 
   Future<void> _addLink(List<Map<String, Object?>> devices) async {
@@ -176,6 +202,16 @@ class _NetworkLinksScreenState extends State<NetworkLinksScreen> {
                       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                         Text('خطوط الربط المسجلة: ${links.length}'),
                         const Text('كل خط يربط جهاز مصدر بجهاز وجهة، وتُحفظ قراءاته التاريخية بصورة مستقلة.'),
+                        Align(
+                          alignment: Alignment.centerRight,
+                          child: OutlinedButton.icon(
+                            onPressed: _monitoring ? null : _inspectLinks,
+                            icon: _monitoring
+                                ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
+                                : const Icon(Icons.radar),
+                            label: Text(_monitoring ? 'جارٍ فحص خطوط الربط...' : 'فحص خطوط الربط الآن'),
+                          ),
+                        ),
                         if (_canConfigure) Align(
                           alignment: Alignment.centerLeft,
                           child: FilledButton.icon(
