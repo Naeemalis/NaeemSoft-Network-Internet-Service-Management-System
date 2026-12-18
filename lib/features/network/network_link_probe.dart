@@ -2,9 +2,9 @@ import 'dart:async';
 class NetworkLink {
   const NetworkLink({required this.stableKey, required this.sourceDeviceKey,
     required this.targetDeviceKey, required this.linkType, required this.probeProtocol,
-    this.managementAddress, this.interfaceName});
+    this.managementAddress, this.interfaceName, this.status = 'unknown', this.lastProbeAt, this.lastSeenAt});
   final String stableKey, sourceDeviceKey, targetDeviceKey, linkType, probeProtocol;
-  final String? managementAddress, interfaceName;
+  final String? managementAddress, interfaceName, status, lastProbeAt, lastSeenAt;
 }
 class NetworkLinkProbeSnapshot {
   const NetworkLinkProbeSnapshot({required this.linkStableKey, required this.observedAt,
