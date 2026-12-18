@@ -4,6 +4,8 @@ import 'network_link_probe.dart';
 import 'network_link_repository.dart';
 import 'network_link_monitor.dart';
 import 'tcp_network_link_probe.dart';
+import 'snmp_v2c_network_link_probe.dart';
+import 'snmp_community_vault.dart';
 import 'network_topology_repository.dart';
 
 class NetworkLinksScreen extends StatefulWidget {
@@ -20,6 +22,8 @@ class _NetworkLinksScreenState extends State<NetworkLinksScreen> {
   late Future<List<Map<String, Object?>>> _deviceFuture;
   bool _saving = false;
   bool _monitoring = false;
+  final _snmpCommunity = TextEditingController();
+  final _snmpVault = const SnmpCommunityVault();
 
   bool get _canConfigure => widget.actor.roleKey == 'system_manager' &&
       widget.actor.can('network.devices.configure');
@@ -28,6 +32,12 @@ class _NetworkLinksScreenState extends State<NetworkLinksScreen> {
   void initState() {
     super.initState();
     _reload();
+  }
+
+  @override
+  void dispose() {
+    _snmpCommunity.dispose();
+    super.dispose();
   }
 
   void _reload() {
@@ -42,7 +52,7 @@ class _NetworkLinksScreenState extends State<NetworkLinksScreen> {
       final monitor = NetworkLinkMonitor(
         repository: _links,
         registry: NetworkLinkProbeRegistry(
-          probes: const [TcpManagementLinkProbe()],
+          probes: [const TcpManagementLinkProbe(), SnmpV2cNetworkLinkProbe(vault: _snmpVault)],
         ),
       );
       final report = await monitor.inspectAll(widget.actor);
@@ -130,10 +140,29 @@ class _NetworkLinksScreenState extends State<NetworkLinksScreen> {
                   TextFormField(controller: address,
                     decoration: const InputDecoration(labelText: 'عنوان إدارة جهاز/واجهة الربط (اختياري)')),
                   TextFormField(controller: iface,
-                    decoration: const InputDecoration(labelText: 'اسم الواجهة (اختياري)')),
+                    decoration: const InputDecoration(
+                      labelText: 'رقم الواجهة IF-MIB index (مطلوب لعدادات SNMP)',
+                      hintText: 'مثال: 2',
+                    ),
+                    keyboardType: TextInputType.number,
+                    validator: (v) {
+                      if (protocol == 'snmp' && (int.tryParse((v ?? '').trim()) ?? 0) < 1) {
+                        return 'أدخل رقم واجهة SNMP صحيحاً مثل 2';
+                      }
+                      return null;
+                    }),
+                  if (protocol == 'snmp') TextFormField(
+                    controller: _snmpCommunity,
+                    obscureText: true,
+                    decoration: const InputDecoration(labelText: 'SNMP v2c community (سرّ القراءة)'),
+                    validator: (v) => protocol == 'snmp' && (v == null || v.isEmpty)
+                        ? 'أدخل SNMP community' : null,
+                  ),
                   const SizedBox(height: 8),
-                  const Text('تسجيل الخط لا يعني أن قياس الإشارة أو السرعة يعمل تلقائياً. يلزم موصل فعلي متوافق مع الجهاز والبروتوكول.',
-                    style: TextStyle(fontSize: 12)),
+                  const Text(
+                    'SNMP v2c للقراءة فقط، لكنه يرسل community دون تشفير. استخدمه على شبكة إدارة موثوقة مع ACL، وفضّل SNMPv3 authPriv عند توفره. لا تستخدم community عامة مثل public.',
+                    style: TextStyle(fontSize: 12),
+                  ),
                 ]),
               ),
             ),
@@ -147,12 +176,23 @@ class _NetworkLinksScreenState extends State<NetworkLinksScreen> {
                     target == null || source == target) return;
                 setDialog(() => _saving = true);
                 try {
-                  await _links.saveLink(actor: widget.actor, link: NetworkLink(
-                    stableKey: key.text.trim(), sourceDeviceKey: source!,
-                    targetDeviceKey: target!, linkType: type, probeProtocol: protocol,
-                    managementAddress: address.text.trim().isEmpty ? null : address.text.trim(),
-                    interfaceName: iface.text.trim().isEmpty ? null : iface.text.trim(),
-                  ));
+                  var snmpSecretSaved = false;
+                  try {
+                    if (protocol == 'snmp') {
+                      await _snmpVault.write(linkStableKey: key.text.trim(),
+                          community: _snmpCommunity.text);
+                      snmpSecretSaved = true;
+                    }
+                    await _links.saveLink(actor: widget.actor, link: NetworkLink(
+                      stableKey: key.text.trim(), sourceDeviceKey: source!,
+                      targetDeviceKey: target!, linkType: type, probeProtocol: protocol,
+                      managementAddress: address.text.trim().isEmpty ? null : address.text.trim(),
+                      interfaceName: iface.text.trim().isEmpty ? null : iface.text.trim(),
+                    ));
+                  } catch (_) {
+                    if (snmpSecretSaved) await _snmpVault.delete(key.text.trim());
+                    rethrow;
+                  }
                   if (dialogContext.mounted) Navigator.pop(dialogContext);
                   if (mounted) setState(_reload);
                 } catch (error) {
