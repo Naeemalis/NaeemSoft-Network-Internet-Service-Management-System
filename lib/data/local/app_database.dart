@@ -415,6 +415,8 @@ class AppDatabase {
       )''');
       await db.execute('CREATE INDEX idx_vouchers_distributor_status ON vouchers(distributor_id, status, package_id)');
       await db.execute('CREATE INDEX idx_vouchers_request ON vouchers(request_id)');
+    }
+
     if (oldVersion < 7) {
       await db.execute('''CREATE TABLE sync_outbox (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -456,8 +458,6 @@ class AppDatabase {
       await db.execute("ALTER TABLE vouchers ADD COLUMN last_usage_at TEXT");
       await db.execute("ALTER TABLE vouchers ADD COLUMN enforcement_status TEXT NOT NULL DEFAULT 'not_provisioned'");
       await db.execute('CREATE INDEX idx_vouchers_router_status ON vouchers(router_stable_key, enforcement_status)');
-    }
-
     }
   }
 }
