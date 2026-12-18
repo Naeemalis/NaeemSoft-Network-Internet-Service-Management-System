@@ -20,7 +20,7 @@ class SnmpWriteResult {
 /// SNMPv2c credentials are sent in clear text: use only on a trusted management
 /// VLAN with strict ACLs. Prefer SNMPv3 authPriv or a vendor API where available.
 class SnmpV2cDeviceWriter {
-  const SnmpV2cDeviceWriter({
+  SnmpV2cDeviceWriter({
     required this.vault,
     AppDatabase? database,
     this.port = 161,
