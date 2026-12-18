@@ -23,7 +23,7 @@ class _FakeRouterAdapter implements RouterVoucherAdapter {
       const DisconnectResult(confirmed: false);
   @override
   Future<RouterCapabilities> readCapabilities() async =>
-      const RouterCapabilities(
+      RouterCapabilities(
         hotspot: true,
         pppoe: false,
         createCredentials: true,
