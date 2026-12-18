@@ -7,6 +7,7 @@ import '../users/user_management_screen.dart';
 import '../distributors/distributor_management_screen.dart';
 import '../distributors/distributor_portal_screen.dart';
 import '../network/router_profiles_screen.dart';
+import '../network/network_discovery_screen.dart';
 
 class ManagementHomeScreen extends StatelessWidget {
   const ManagementHomeScreen({super.key,required this.user});
@@ -62,10 +63,14 @@ class ManagementHomeScreen extends StatelessWidget {
               ),
             )),
           if (isManager && user.can('network.devices.discover'))
-            const Card(child:ListTile(
-              leading:Icon(Icons.radar),
-              title:Text('اكتشاف أجهزة الشبكة'),
-              subtitle:Text('ستتاح عملية الاكتشاف بعد تنفيذ موصلات الأجهزة'),
+            Card(child:ListTile(
+              leading:const Icon(Icons.radar),
+              title:const Text('اكتشاف أجهزة الشبكة'),
+              subtitle:const Text('فحص نطاق الشبكة المحلية واكتشاف نقاط الإدارة المستجيبة'),
+              trailing:const Icon(Icons.chevron_left),
+              onTap:() => Navigator.of(context).push(
+                MaterialPageRoute(builder:(_) => NetworkDiscoveryScreen(actor:user)),
+              ),
             )),
           if (isManager && (user.can('network.devices.configure') || user.can('network.devices.view')))
             Card(child:ListTile(
