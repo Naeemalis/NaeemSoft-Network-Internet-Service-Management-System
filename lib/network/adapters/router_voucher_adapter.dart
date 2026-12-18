@@ -17,7 +17,7 @@ abstract interface class RouterVoucherAdapter implements NetworkDeviceAdapter {
     required String authenticationMethod,
     required int dataLimitBytes,
     required int usageTimeSeconds,
-    required DateTime validUntil,
+    required int validityDays,
   });
 
   /// Removes or disables the credential on the router. A successful return
