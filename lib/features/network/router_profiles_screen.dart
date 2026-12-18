@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import '../../data/local/app_database.dart';
 import 'router_credential_vault.dart';
+import '../../network/adapters/router_adapter_registry.dart';
 import '../auth/auth_repository.dart';
 
 class RouterProfilesScreen extends StatefulWidget {
@@ -16,6 +17,8 @@ class RouterProfilesScreen extends StatefulWidget {
 class _RouterProfilesScreenState extends State<RouterProfilesScreen> {
   final _db = AppDatabase.instance;
   final _credentialVault = const RouterCredentialVault();
+  // No driver is advertised until an exact model/firmware implementation is registered.
+  final _adapterRegistry = RouterAdapterRegistry();
   late Future<List<Map<String, Object?>>> _routers;
 
   @override
@@ -96,7 +99,7 @@ class _RouterProfilesScreenState extends State<RouterProfilesScreen> {
                       DropdownMenuItem(value: 'pppoe', child: Text('PPPoE')),
                       DropdownMenuItem(value: 'both', child: Text('Hotspot و PPPoE معاً')),
                     ],
-                    onChanged: (v) => setDialogState(() => authMethod = v ?? 'api')),
+                    onChanged: (v) => setDialogState(() => authMethod = v ?? 'hotspot')),
                   TextFormField(controller: username,
                     decoration: const InputDecoration(labelText: 'اسم مستخدم الإدارة'),
                     validator: (v) => v == null || v.trim().isEmpty ? 'أدخل اسم المستخدم' : null),
@@ -237,12 +240,24 @@ class _RouterProfilesScreenState extends State<RouterProfilesScreen> {
               separatorBuilder: (_, __) => const SizedBox(height: 6),
               itemBuilder: (context, index) {
                 final router = routers[index];
+                final vendor = router['vendor'] as String? ?? '';
+                final model = router['model'] as String? ?? '';
+                final stableKey = router['stable_key'] as String? ?? '';
+                final driver = _adapterRegistry.resolve(
+                  vendor: vendor,
+                  model: model,
+                  deviceId: stableKey,
+                );
                 return Card(child: ListTile(
                   leading: const Icon(Icons.router_outlined),
                   title: Text(router['display_name'] as String? ?? 'جهاز شبكة'),
                   subtitle: Text(
-                    '${router['management_address']} · ${router['vendor']} · لم يُختبر الاتصال'),
-                  trailing: const Icon(Icons.lock_outline),
+                    '${router['management_address']} · $vendor · '
+                    '${driver.supported ? 'موصل مسجل؛ لم يُختبر الاتصال بعد' : driver.reason}'),
+                  trailing: Icon(
+                    driver.supported ? Icons.extension_outlined : Icons.warning_amber_outlined,
+                    color: driver.supported ? Colors.green : Colors.orange,
+                  ),
                 ));
               },
             ),
