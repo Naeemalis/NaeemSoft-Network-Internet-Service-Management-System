@@ -4,11 +4,12 @@ import 'package:naeemsoft_network/network/adapters/router_voucher_adapter.dart';
 import 'package:naeemsoft_network/network/adapters/network_device_adapter.dart';
 
 class _FakeRouterAdapter implements RouterVoucherAdapter {
-  _FakeRouterAdapter({this.firmware = '1.2.3'});
+  _FakeRouterAdapter({this.firmware = '1.2.3', this.vendorName = 'Example'});
 
   final String firmware;
+  final String vendorName;
   @override
-  String get vendor => 'Example';
+  String get vendor => vendorName;
   @override
   String get deviceId => 'router-1';
   @override
@@ -55,6 +56,47 @@ class _FakeRouterAdapter implements RouterVoucherAdapter {
         remainingSeconds: 60,
         observedAt: DateTime.utc(2026),
       );
+
+  test('registered model rejects an adapter claiming a different vendor', () async {
+    final registry = RouterAdapterRegistry(
+      registrations: [
+        RouterAdapterRegistration(
+          vendor: 'Example',
+          model: 'Model A',
+          firmwareIdentifiers: {'1.2.3'},
+          create: ({required deviceId}) => _FakeRouterAdapter(),
+        ),
+      ],
+    );
+    final assessment = await registry.assessRegistered(
+      adapter: _FakeRouterAdapter(vendorName: 'OtherVendor'),
+      vendor: 'Example',
+      model: 'Model A',
+      authenticationMethod: 'hotspot',
+    );
+    expect(assessment.compatible, isFalse);
+    expect(
+      assessment.reasons,
+      contains('الشركة التي يعلنها الموصل لا تطابق الشركة المسجلة للموديل.'),
+    );
+  });
+
+  test('registration rejects blank firmware identifiers', () {
+    expect(
+      () => RouterAdapterRegistry(
+        registrations: [
+          RouterAdapterRegistration(
+            vendor: 'Example',
+            model: 'Model A',
+            firmwareIdentifiers: {'   '},
+            create: ({required deviceId}) => _FakeRouterAdapter(),
+          ),
+        ],
+      ),
+      throwsArgumentError,
+    );
+  });
+
 }
 
 void main() {
