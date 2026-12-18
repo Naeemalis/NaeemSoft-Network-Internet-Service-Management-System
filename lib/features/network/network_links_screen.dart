@@ -1,0 +1,217 @@
+import 'package:flutter/material.dart';
+import '../auth/auth_repository.dart';
+import 'network_link_probe.dart';
+import 'network_link_repository.dart';
+import 'network_topology_repository.dart';
+
+class NetworkLinksScreen extends StatefulWidget {
+  const NetworkLinksScreen({super.key, required this.actor});
+  final AuthenticatedUser actor;
+  @override
+  State<NetworkLinksScreen> createState() => _NetworkLinksScreenState();
+}
+
+class _NetworkLinksScreenState extends State<NetworkLinksScreen> {
+  final _links = NetworkLinkRepository();
+  final _devices = NetworkTopologyRepository();
+  late Future<List<NetworkLink>> _linkFuture;
+  late Future<List<Map<String, Object?>>> _deviceFuture;
+  bool _saving = false;
+
+  bool get _canConfigure => widget.actor.roleKey == 'system_manager' &&
+      widget.actor.can('network.devices.configure');
+
+  @override
+  void initState() {
+    super.initState();
+    _reload();
+  }
+
+  void _reload() {
+    _linkFuture = _links.listLinks(widget.actor);
+    _deviceFuture = _devices.listDevices(widget.actor);
+  }
+
+  Future<void> _addLink(List<Map<String, Object?>> devices) async {
+    if (!_canConfigure || devices.length < 2) return;
+    final key = TextEditingController();
+    final address = TextEditingController();
+    final iface = TextEditingController();
+    final form = GlobalKey<FormState>();
+    String? source = devices.first['stable_key'] as String;
+    String? target = devices.firstWhere(
+      (d) => d['stable_key'] != source)['stable_key'] as String;
+    var type = 'wireless_backhaul';
+    var protocol = 'snmp';
+    final types = <String, String>{
+      'wireless_backhaul': 'ربط لاسلكي Backhaul',
+      'wireless_bridge': 'جسر لاسلكي',
+      'ethernet': 'كابل Ethernet',
+      'fiber': 'ألياف ضوئية',
+      'point_to_multipoint': 'نقطة إلى عدة نقاط',
+      'other': 'أخرى',
+    };
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, setDialog) => AlertDialog(
+          title: const Text('إضافة خط ربط'),
+          content: SizedBox(
+            width: 480,
+            child: Form(
+              key: form,
+              child: SingleChildScrollView(
+                child: Column(mainAxisSize: MainAxisSize.min, children: [
+                  TextFormField(controller: key,
+                    decoration: const InputDecoration(labelText: 'معرّف خط الربط'),
+                    validator: (v) => v == null || v.trim().isEmpty ? 'أدخل معرفاً ثابتاً' : null),
+                  DropdownButtonFormField<String>(
+                    value: source, isExpanded: true,
+                    decoration: const InputDecoration(labelText: 'الجهاز المرسل / المصدر'),
+                    items: devices.map((d) => DropdownMenuItem(
+                      value: d['stable_key'] as String,
+                      child: Text(d['display_name'] as String? ?? d['stable_key'] as String,
+                        overflow: TextOverflow.ellipsis))).toList(),
+                    onChanged: (v) => setDialog(() {
+                      source = v;
+                      if (source == target) {
+                        target = devices.firstWhere((d) => d['stable_key'] != source)['stable_key'] as String;
+                      }
+                    })),
+                  DropdownButtonFormField<String>(
+                    value: target, isExpanded: true,
+                    decoration: const InputDecoration(labelText: 'الجهاز المستقبل / الوجهة'),
+                    items: devices.where((d) => d['stable_key'] != source).map((d) =>
+                      DropdownMenuItem(value: d['stable_key'] as String,
+                        child: Text(d['display_name'] as String? ?? d['stable_key'] as String,
+                          overflow: TextOverflow.ellipsis))).toList(),
+                    onChanged: (v) => setDialog(() => target = v)),
+                  DropdownButtonFormField<String>(
+                    value: type,
+                    decoration: const InputDecoration(labelText: 'نوع خط الربط'),
+                    items: types.entries.map((e) => DropdownMenuItem(
+                      value: e.key, child: Text(e.value))).toList(),
+                    onChanged: (v) => setDialog(() => type = v ?? 'other')),
+                  DropdownButtonFormField<String>(
+                    value: protocol,
+                    decoration: const InputDecoration(labelText: 'بروتوكول المجس المطلوب'),
+                    items: const [
+                      DropdownMenuItem(value: 'snmp', child: Text('SNMP')),
+                      DropdownMenuItem(value: 'api', child: Text('Vendor API')),
+                      DropdownMenuItem(value: 'tcp', child: Text('TCP reachability')),
+                    ],
+                    onChanged: (v) => setDialog(() => protocol = v ?? 'snmp')),
+                  TextFormField(controller: address,
+                    decoration: const InputDecoration(labelText: 'عنوان إدارة جهاز/واجهة الربط (اختياري)')),
+                  TextFormField(controller: iface,
+                    decoration: const InputDecoration(labelText: 'اسم الواجهة (اختياري)')),
+                  const SizedBox(height: 8),
+                  const Text('تسجيل الخط لا يعني أن قياس الإشارة أو السرعة يعمل تلقائياً. يلزم موصل فعلي متوافق مع الجهاز والبروتوكول.',
+                    style: TextStyle(fontSize: 12)),
+                ]),
+              ),
+            ),
+          ),
+          actions: [
+            TextButton(onPressed: _saving ? null : () => Navigator.pop(dialogContext),
+              child: const Text('إلغاء')),
+            FilledButton(
+              onPressed: _saving ? null : () async {
+                if (!form.currentState!.validate() || source == null ||
+                    target == null || source == target) return;
+                setDialog(() => _saving = true);
+                try {
+                  await _links.saveLink(actor: widget.actor, link: NetworkLink(
+                    stableKey: key.text.trim(), sourceDeviceKey: source!,
+                    targetDeviceKey: target!, linkType: type, probeProtocol: protocol,
+                    managementAddress: address.text.trim().isEmpty ? null : address.text.trim(),
+                    interfaceName: iface.text.trim().isEmpty ? null : iface.text.trim(),
+                  ));
+                  if (dialogContext.mounted) Navigator.pop(dialogContext);
+                  if (mounted) setState(_reload);
+                } catch (error) {
+                  setDialog(() => _saving = false);
+                  if (dialogContext.mounted) ScaffoldMessenger.of(dialogContext)
+                    .showSnackBar(SnackBar(content: Text('تعذر حفظ خط الربط: $error')));
+                }
+              },
+              child: Text(_saving ? 'جارٍ الحفظ...' : 'حفظ خط الربط')),
+          ],
+        ),
+      ),
+    );
+    key.dispose();
+    address.dispose();
+    iface.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => Directionality(
+    textDirection: TextDirection.rtl,
+    child: Scaffold(
+      appBar: AppBar(title: const Text('خطوط ربط الشبكة')),
+      body: FutureBuilder<List<Map<String, Object?>>>(
+        future: _deviceFuture,
+        builder: (context, deviceSnapshot) {
+          if (!deviceSnapshot.hasData) {
+            if (deviceSnapshot.hasError) return Center(child: Text('تعذر تحميل الأجهزة: \${deviceSnapshot.error}'));
+            return const Center(child: CircularProgressIndicator());
+          }
+          final devices = deviceSnapshot.data!;
+          return FutureBuilder<List<NetworkLink>>(
+            future: _linkFuture,
+            builder: (context, linkSnapshot) {
+              if (linkSnapshot.connectionState == ConnectionState.waiting) {
+                return const Center(child: CircularProgressIndicator());
+              }
+              if (linkSnapshot.hasError) return Center(child: Text('تعذر تحميل خطوط الربط: \${linkSnapshot.error}'));
+              final links = linkSnapshot.data ?? [];
+              return RefreshIndicator(
+                onRefresh: () async => setState(_reload),
+                child: ListView(
+                  padding: const EdgeInsets.all(12),
+                  children: [
+                    Card(child: Padding(
+                      padding: const EdgeInsets.all(12),
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        Text('خطوط الربط المسجلة: \${links.length}'),
+                        const Text('كل خط يربط جهاز مصدر بجهاز وجهة، وتُحفظ قراءاته التاريخية بصورة مستقلة.'),
+                        if (_canConfigure) Align(
+                          alignment: Alignment.centerLeft,
+                          child: FilledButton.icon(
+                            onPressed: devices.length < 2 ? null : () => _addLink(devices),
+                            icon: const Icon(Icons.add_link), label: const Text('إضافة خط ربط')),
+                        ),
+                      ]),
+                    )),
+                    if (devices.length < 2)
+                      const Card(child: Padding(
+                        padding: EdgeInsets.all(16),
+                        child: Text('سجّل جهازين على الأقل قبل إضافة خط ربط بينهما.'))),
+                    ...links.map((link) {
+                      final from = devices.where((d) => d['stable_key'] == link.sourceDeviceKey);
+                      final to = devices.where((d) => d['stable_key'] == link.targetDeviceKey);
+                      final fromName = from.isEmpty ? link.sourceDeviceKey :
+                        (from.first['display_name'] as String? ?? link.sourceDeviceKey);
+                      final toName = to.isEmpty ? link.targetDeviceKey :
+                        (to.first['display_name'] as String? ?? link.targetDeviceKey);
+                      return Card(child: ListTile(
+                        leading: const Icon(Icons.compare_arrows),
+                        title: Text('$fromName ← $toName'),
+                        subtitle: Text('النوع: \${link.linkType} · المجس: \${link.probeProtocol}\nالعنوان: \${link.managementAddress ?? 'غير محدد'}'),
+                        trailing: const Icon(Icons.sensors_outlined),
+                      ));
+                    }),
+                    if (links.isEmpty)
+                      const Padding(padding: EdgeInsets.all(20),
+                        child: Center(child: Text('لم تُسجل خطوط ربط بعد.'))),
+                  ],
+                ),
+              );
+            },
+          );
+        },
+      ),
+    ),
+  );
+}
