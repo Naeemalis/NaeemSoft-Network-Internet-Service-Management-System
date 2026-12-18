@@ -6,6 +6,7 @@ import 'network_link_monitor.dart';
 import 'tcp_network_link_probe.dart';
 import 'snmp_v2c_network_link_probe.dart';
 import 'snmp_community_vault.dart';
+import 'snmp_v2c_device_writer.dart';
 import 'network_topology_repository.dart';
 
 class NetworkLinksScreen extends StatefulWidget {
@@ -23,6 +24,7 @@ class _NetworkLinksScreenState extends State<NetworkLinksScreen> {
   bool _saving = false;
   bool _monitoring = false;
   final _snmpCommunity = TextEditingController();
+  final _snmpWriteCommunity = TextEditingController();
   final _snmpVault = const SnmpCommunityVault();
 
   bool get _canConfigure => widget.actor.roleKey == 'system_manager' &&
@@ -37,6 +39,7 @@ class _NetworkLinksScreenState extends State<NetworkLinksScreen> {
   @override
   void dispose() {
     _snmpCommunity.dispose();
+    _snmpWriteCommunity.dispose();
     super.dispose();
   }
 
@@ -68,11 +71,84 @@ class _NetworkLinksScreenState extends State<NetworkLinksScreen> {
     }
   }
 
+  Future<void> _runSnmpWrite(NetworkLink link, String action) async {
+    if (!_canConfigure || !widget.actor.can('network.devices.control')) return;
+    final address = link.managementAddress?.trim() ?? '';
+    if (address.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('أدخل عنوان إدارة الجهاز أولاً.')));
+      return;
+    }
+    final writer = SnmpV2cDeviceWriter(vault: _snmpVault);
+    try {
+      SnmpWriteResult result;
+      if (action == 'location' || action == 'contact') {
+        final value = TextEditingController();
+        final label = action == 'location' ? 'موقع الجهاز' : 'جهة الاتصال';
+        final accepted = await showDialog<bool>(
+          context: context,
+          builder: (dialogContext) => AlertDialog(
+            title: Text('تعديل $label'),
+            content: TextField(controller: value, maxLength: 255,
+              decoration: InputDecoration(labelText: label)),
+            actions: [
+              TextButton(onPressed: () => Navigator.pop(dialogContext, false),
+                child: const Text('إلغاء')),
+              FilledButton(onPressed: () => Navigator.pop(dialogContext, true),
+                child: const Text('تنفيذ')),
+            ],
+          ),
+        );
+        if (accepted != true || !mounted) { value.dispose(); return; }
+        result = action == 'location'
+          ? await writer.setSystemLocation(actor: widget.actor,
+              deviceStableKey: link.targetDeviceKey, managementAddress: address,
+              location: value.text)
+          : await writer.setSystemContact(actor: widget.actor,
+              deviceStableKey: link.targetDeviceKey, managementAddress: address,
+              contact: value.text);
+        value.dispose();
+      } else {
+        final index = int.tryParse(link.interfaceName?.trim() ?? '');
+        if (index == null || index < 1) {
+          throw StateError('يجب تحديد IF-MIB interface index لهذا الخط أولاً.');
+        }
+        if (action == 'disable') {
+          final confirmed = await showDialog<bool>(
+            context: context,
+            builder: (dialogContext) => AlertDialog(
+              title: const Text('تأكيد تعطيل الواجهة'),
+              content: const Text('قد يؤدي تعطيل هذه الواجهة إلى قطع الاتصال بالجهاز أو بالشبكة التابعة له. هل تريد المتابعة؟'),
+              actions: [
+                TextButton(onPressed: () => Navigator.pop(dialogContext, false),
+                  child: const Text('إلغاء')),
+                FilledButton(onPressed: () => Navigator.pop(dialogContext, true),
+                  child: const Text('تعطيل الواجهة')),
+              ],
+            ),
+          );
+          if (confirmed != true || !mounted) return;
+        }
+        result = await writer.setInterfaceEnabled(
+          actor: widget.actor, deviceStableKey: link.targetDeviceKey,
+          managementAddress: address, interfaceIndex: index,
+          enabled: action == 'enable',
+        );
+      }
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('تم إرسال أمر: ${result.description}')));
+    } catch (error) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('لم يتم تأكيد تنفيذ الأمر: $error')));
+    }
+  }
+
   Future<void> _addLink(List<Map<String, Object?>> devices) async {
     if (!_canConfigure || devices.length < 2) return;
     final key = TextEditingController();
     final address = TextEditingController();
     final iface = TextEditingController();
+    final writeCommunity = TextEditingController();
     final form = GlobalKey<FormState>();
     String? source = devices.first['stable_key'] as String;
     String? target = devices.firstWhere(
@@ -158,6 +234,11 @@ class _NetworkLinksScreenState extends State<NetworkLinksScreen> {
                     validator: (v) => protocol == 'snmp' && (v == null || v.isEmpty)
                         ? 'أدخل SNMP community' : null,
                   ),
+                  if (protocol == 'snmp') TextFormField(
+                    controller: writeCommunity,
+                    obscureText: true,
+                    decoration: const InputDecoration(labelText: 'SNMP v2c write community (اختياري)'),
+                  ),
                   const SizedBox(height: 8),
                   const Text(
                     'SNMP v2c للقراءة فقط، لكنه يرسل community دون تشفير. استخدمه على شبكة إدارة موثوقة مع ACL، وفضّل SNMPv3 authPriv عند توفره. لا تستخدم community عامة مثل public.',
@@ -182,6 +263,10 @@ class _NetworkLinksScreenState extends State<NetworkLinksScreen> {
                       await _snmpVault.write(linkStableKey: key.text.trim(),
                           community: _snmpCommunity.text);
                       snmpSecretSaved = true;
+                      if (writeCommunity.text.isNotEmpty) {
+                        await _snmpVault.writeWriteCommunity(
+                          deviceStableKey: target!, community: writeCommunity.text);
+                      }
                     }
                     await _links.saveLink(actor: widget.actor, link: NetworkLink(
                       stableKey: key.text.trim(), sourceDeviceKey: source!,
@@ -209,6 +294,7 @@ class _NetworkLinksScreenState extends State<NetworkLinksScreen> {
     key.dispose();
     address.dispose();
     iface.dispose();
+    writeCommunity.dispose();
   }
 
   @override
@@ -275,7 +361,21 @@ class _NetworkLinksScreenState extends State<NetworkLinksScreen> {
                         leading: const Icon(Icons.compare_arrows),
                         title: Text('$fromName ← $toName'),
                         subtitle: Text('النوع: ${link.linkType} · المجس: ${link.probeProtocol}\nالحالة: ${link.status == 'reachable' ? 'يمكن الوصول' : link.status == 'unreachable' ? 'لا يستجيب' : 'لم يُفحص'}\nآخر فحص: ${link.lastProbeAt ?? 'لا يوجد'}\nالعنوان: ${link.managementAddress ?? 'غير محدد'}'),
-                        trailing: Icon(link.status == 'reachable' ? Icons.check_circle_outline : link.status == 'unreachable' ? Icons.error_outline : Icons.help_outline),
+                        trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+                          Icon(link.status == 'reachable' ? Icons.check_circle_outline : link.status == 'unreachable' ? Icons.error_outline : Icons.help_outline),
+                          if (_canConfigure && widget.actor.can('network.devices.control') && link.probeProtocol == 'snmp')
+                            PopupMenuButton<String>(
+                              tooltip: 'أوامر الكتابة إلى الجهاز',
+                              onSelected: (action) => _runSnmpWrite(link, action),
+                              itemBuilder: (context) => const [
+                                PopupMenuItem(value: 'location', child: Text('تعديل موقع الجهاز')),
+                                PopupMenuItem(value: 'contact', child: Text('تعديل جهة الاتصال')),
+                                PopupMenuDivider(),
+                                PopupMenuItem(value: 'enable', child: Text('تفعيل الواجهة')),
+                                PopupMenuItem(value: 'disable', child: Text('تعطيل الواجهة')),
+                              ],
+                            ),
+                        ]),
                       ));
                     }),
                     if (links.isEmpty)
