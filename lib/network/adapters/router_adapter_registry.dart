@@ -91,32 +91,6 @@ class RouterAdapterRegistry {
     );
   }
 
-  Future<RouterCapabilityAssessment> assess({
-    required RouterVoucherAdapter adapter,
-    required String firmware,
-    required String authenticationMethod,
-  }) async {
-    final capabilities = await adapter.readCapabilities();
-    final reasons = <String>[];
-    final normalizedFirmware = _normalize(firmware);
-    final registration = _registrations[
-      _normalize(adapter.vendor) + '::' + _modelFor(adapter)
-    ];
-
-    // The registry lookup is intentionally repeated by the concrete adapter's
-    // declared model key via registration; callers should use assessRegistered
-    // when model metadata is available.
-    if (normalizedFirmware.isEmpty) {
-      reasons.add('لم يتم تحديد إصدار Firmware.');
-    }
-    _validateCapabilities(capabilities, authenticationMethod, reasons);
-    return RouterCapabilityAssessment(
-      compatible: reasons.isEmpty,
-      capabilities: capabilities,
-      reasons: List.unmodifiable(reasons),
-    );
-  }
-
   Future<RouterCapabilityAssessment> assessRegistered({
     required RouterVoucherAdapter adapter,
     required String vendor,
@@ -173,5 +147,3 @@ class RouterAdapterRegistry {
 }
 
 String _normalize(String value) => value.trim().toLowerCase();
-
-String _modelFor(RouterVoucherAdapter adapter) => '';
