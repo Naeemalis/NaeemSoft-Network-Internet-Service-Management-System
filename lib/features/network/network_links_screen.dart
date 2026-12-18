@@ -68,7 +68,7 @@ class _NetworkLinksScreenState extends State<NetworkLinksScreen> {
     String? target = devices.firstWhere(
       (d) => d['stable_key'] != source)['stable_key'] as String;
     var type = 'wireless_backhaul';
-    var protocol = 'snmp';
+    var protocol = 'tcp';
     final types = <String, String>{
       'wireless_backhaul': 'ربط لاسلكي Backhaul',
       'wireless_bridge': 'جسر لاسلكي',
@@ -234,8 +234,8 @@ class _NetworkLinksScreenState extends State<NetworkLinksScreen> {
                       return Card(child: ListTile(
                         leading: const Icon(Icons.compare_arrows),
                         title: Text('$fromName ← $toName'),
-                        subtitle: Text('النوع: ${link.linkType} · المجس: ${link.probeProtocol}\nالعنوان: ${link.managementAddress ?? 'غير محدد'}'),
-                        trailing: const Icon(Icons.sensors_outlined),
+                        subtitle: Text('النوع: ${link.linkType} · المجس: ${link.probeProtocol}\nالحالة: ${link.status == 'reachable' ? 'يمكن الوصول' : link.status == 'unreachable' ? 'لا يستجيب' : 'لم يُفحص'}\nآخر فحص: ${link.lastProbeAt ?? 'لا يوجد'}\nالعنوان: ${link.managementAddress ?? 'غير محدد'}'),
+                        trailing: Icon(link.status == 'reachable' ? Icons.check_circle_outline : link.status == 'unreachable' ? Icons.error_outline : Icons.help_outline),
                       ));
                     }),
                     if (links.isEmpty)
