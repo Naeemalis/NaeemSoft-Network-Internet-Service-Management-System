@@ -298,8 +298,8 @@ class _NetworkTopologyScreenState extends State<NetworkTopologyScreen> {
           final devices = snapshot.data ?? [];
           if (devices.isEmpty) return RefreshIndicator(
             onRefresh: _refresh,
-            child: ListView(children: const [
-              SizedBox(height: 150),
+            child: ListView(children: [
+              const SizedBox(height: 150),
               Icon(Icons.device_hub_outlined, size: 54),
               SizedBox(height: 12),
               Center(child: Text('لا توجد أجهزة مسجلة بعد.')),
