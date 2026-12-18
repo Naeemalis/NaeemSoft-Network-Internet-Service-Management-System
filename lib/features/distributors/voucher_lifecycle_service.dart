@@ -1,7 +1,5 @@
 import 'dart:convert';
 
-import 'package:sqflite/sqflite.dart';
-
 import '../../data/local/app_database.dart';
 import 'voucher_credential_store.dart';
 import '../../network/adapters/router_voucher_adapter.dart';
