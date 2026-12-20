@@ -116,8 +116,12 @@ class SnmpV2cDeviceWriter {
     );
     final response = await _send(ip, request);
     final values = SnmpV2cBerCodec.decodeResponse(response, expectedRequestId: requestId);
-    if (!values.containsKey(oid)) {
+    final acknowledged = values[oid];
+    if (acknowledged == null) {
       throw const FormatException('استجابة SET لا تحتوي على OID المطلوب؛ لم يتم تأكيد التعديل.');
+    }
+    if (acknowledged.tag != valueTag || !_sameBytes(acknowledged.bytes, valueBytes)) {
+      throw const FormatException('استجابة SET لا تطابق القيمة المطلوبة؛ لم يتم تأكيد التعديل.');
     }
     final now = DateTime.now().toUtc();
     final db = await _database.database;
@@ -142,7 +146,10 @@ class SnmpV2cDeviceWriter {
       final subscription = socket.listen((event) {
         if (event != RawSocketEvent.read || completer.isCompleted) return;
         final datagram = socket.receive();
-        if (datagram != null) completer.complete(datagram.data);
+        if (datagram == null ||
+            datagram.port != port ||
+            datagram.address.address != ip.address) return;
+        completer.complete(datagram.data);
       });
       socket.send(request, ip, port);
       try {
@@ -153,6 +160,14 @@ class SnmpV2cDeviceWriter {
     } finally {
       socket.close();
     }
+  }
+
+  bool _sameBytes(Uint8List left, Uint8List right) {
+    if (left.length != right.length) return false;
+    for (var i = 0; i < left.length; i++) {
+      if (left[i] != right[i]) return false;
+    }
+    return true;
   }
 
   void _requireControl(AuthenticatedUser actor) {
